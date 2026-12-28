@@ -1,0 +1,89 @@
+import type { Metadata, Viewport } from "next";
+import {
+  Cinzel,
+  Cormorant_Garamond,
+  EB_Garamond,
+  Noto_Serif_Devanagari,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
+import { APP_CONFIG } from "@/lib/app-config";
+import "./globals.css";
+
+const cinzel = Cinzel({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-cinzel",
+  display: "swap",
+});
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
+  display: "swap",
+});
+
+const devanagari = Noto_Serif_Devanagari({
+  subsets: ["devanagari", "latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-devanagari",
+  display: "swap",
+});
+
+const ebGaramond = EB_Garamond({
+  subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
+  variable: "--font-eb-garamond",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: `${APP_CONFIG.name} — ${APP_CONFIG.tagline}`,
+    template: `%s · ${APP_CONFIG.name}`,
+  },
+  description:
+    "A calm global sangha to chant daily japa on natural Tulsi beads, track Bhagavad-gita As It Is across all 18 chapters (700 verses), and chant together silently worldwide.",
+  applicationName: APP_CONFIG.name,
+  manifest: "/manifest.webmanifest",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#120E0B" },
+    { media: "(prefers-color-scheme: light)", color: "#FAF3E3" },
+  ],
+};
+
+const fontVariables = [
+  cinzel.variable,
+  cormorant.variable,
+  devanagari.variable,
+  ebGaramond.variable,
+  plusJakarta.variable,
+].join(" ");
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${fontVariables} dark`}
+      data-theme="dark"
+      suppressHydrationWarning
+    >
+      <body className="font-body antialiased">{children}</body>
+    </html>
+  );
+}

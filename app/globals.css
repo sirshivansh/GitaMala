@@ -1,0 +1,261 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   1. Theme Tokens (RGB Channels for Tailwind Opacity Support)
+   Default Theme: "Vrindavan Sandhya" (Dark)
+   ============================================================ */
+:root,
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: 18 14 11;          /* #120E0B Deep Temple Walnut Night */
+  --bg-surface: 29 21 15;         /* #1D150F Dark Rosewood */
+  --bg-elevated: 38 28 20;        /* #261C14 Elevated Modal / Popover */
+  --bg-shyama-wash: 20 30 54;     /* #141E36 Shyama Night Indigo */
+
+  --border-divider: 78 59 30;     /* #4E3B1E Carved Divider */
+  --border-brass: 184 138 50;     /* #B88A32 Antique Temple Brass */
+
+  --accent-gold: 230 184 77;      /* #E6B84D Luminous Temple Gold */
+  --accent-saffron: 232 156 36;   /* #E89C24 Pitambara Saffron-Gold CTA */
+  --accent-saffron-ink: 22 16 10; /* #16100A High-contrast ink on Saffron */
+  --accent-marigold: 242 183 5;   /* #F2B705 Tassel / Active Bead Flash */
+
+  --tulsi-resting: 229 210 181;   /* #E5D2B5 Natural Matte Tulsi Bead */
+  --tulsi-active: 255 243 214;    /* #FFF3D6 Illuminated Tulsi Bead */
+
+  --accent-teal: 30 107 107;      /* #1E6B6B Peacock Teal */
+  --accent-emerald: 47 125 87;    /* #2F7D57 Crown Emerald */
+  --accent-cobalt: 30 77 146;     /* #1E4D92 Peacock Feather Cobalt */
+  --accent-celestial: 126 151 194;/* #7E97C2 Shyama Celestial Blue */
+  --accent-vermilion: 181 62 50;  /* #B53E32 Garland Coral-Vermilion */
+  --accent-lavender: 156 137 184; /* #9C89B8 Garland Lavender */
+
+  --text-primary: 251 244 230;    /* #FBF4E6 Lotus Ivory */
+  --text-secondary: 212 195 163;  /* #D4C3A3 Muted Sandalwood */
+  --text-muted: 168 149 120;      /* #A89578 Aged Parchment */
+}
+
+/* Optional Light Theme: "Sacred Parchment / Morning Darshan" */
+.light,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: 250 243 227;       /* #FAF3E3 Sacred Parchment */
+  --bg-surface: 242 229 203;      /* #F2E5CB Warm Sandstone Surface */
+  --bg-elevated: 255 249 238;     /* #FFF9EE Elevated Ivory */
+  --bg-shyama-wash: 229 236 244;  /* #E5ECF4 Soft Morning Shyama Wash */
+
+  --border-divider: 199 169 114;  /* #C7A972 Carved Ochre Divider */
+  --border-brass: 158 114 33;     /* #9E7221 Antique Gold Border */
+
+  --accent-gold: 184 134 40;      /* #B88628 Daylight Temple Gold */
+  --accent-saffron: 143 82 0;     /* #8F5200 Deep Pitambara CTA */
+  --accent-saffron-ink: 255 249 238; /* #FFF9EE Cream ink on Deep CTA */
+  --accent-marigold: 217 151 0;   /* #D99700 Warm Marigold Tassel */
+
+  --tulsi-resting: 217 195 160;   /* #D9C3A0 Natural Daylight Tulsi */
+  --tulsi-active: 255 247 224;    /* #FFF7E0 Warm Illuminated Bead */
+
+  --accent-teal: 25 92 92;        /* #195C5C Deep Peacock Teal */
+  --accent-emerald: 36 106 72;    /* #246A48 Deep Crown Emerald */
+  --accent-cobalt: 26 67 128;     /* #1A4380 Deep Peacock Cobalt */
+  --accent-celestial: 61 95 148;  /* #3D5F94 Shyama Daylight Blue */
+  --accent-vermilion: 158 52 42;  /* #9E342A Deep Garland Vermilion */
+  --accent-lavender: 111 90 142;  /* #6F5A8E Deep Garland Lavender */
+
+  --text-primary: 34 24 14;       /* #22180E Deep Sandalwood Ink */
+  --text-secondary: 84 62 40;     /* #543E28 Aged Ink */
+  --text-muted: 110 86 59;        /* #6E563B Soft Earth Label */
+}
+
+/* ============================================================
+   2. Base Layer
+   ============================================================ */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: rgb(var(--bg-canvas));
+    color: rgb(var(--text-primary));
+    font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: rgb(var(--bg-canvas));
+    background-image:
+      radial-gradient(ellipse 65% 45% at 72% 14%, rgb(var(--bg-shyama-wash) / 0.55), transparent 72%),
+      radial-gradient(ellipse 50% 40% at 22% 0%, rgb(var(--accent-gold) / 0.06), transparent 65%);
+    color: rgb(var(--text-primary));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent-gold));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent-gold) / 0.28);
+    color: rgb(var(--text-primary));
+  }
+}
+
+/* ============================================================
+   3. Sacred UI & Carved Border Utilities
+   ============================================================ */
+@layer components {
+  .tabular-counter {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .surface-plaque {
+    background-color: rgb(var(--bg-surface) / 0.92);
+    border: 1px solid rgb(var(--border-divider));
+    box-shadow:
+      0 12px 36px -18px rgb(0 0 0 / 0.5),
+      inset 0 1px 0 rgb(var(--accent-gold) / 0.1);
+  }
+
+  .border-carved {
+    border: 1px solid rgb(var(--border-divider));
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-gold) / 0.08);
+  }
+
+  .border-temple-brass {
+    border: 1px solid rgb(var(--border-brass) / 0.72);
+    box-shadow:
+      0 0 0 1px rgb(var(--border-divider) / 0.45),
+      inset 0 1px 0 rgb(var(--accent-gold) / 0.22);
+  }
+
+  .divider-brass {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(var(--border-brass) / 0.65) 50%,
+      transparent 100%
+    );
+  }
+
+  .halo-stippled {
+    background-image: radial-gradient(
+      rgb(var(--accent-gold) / 0.35) 1px,
+      transparent 1px
+    );
+    background-size: 14px 14px;
+    mask-image: radial-gradient(circle, black 38%, transparent 72%);
+    opacity: 0.18;
+  }
+
+  .btn-pitambara {
+    background-color: rgb(var(--accent-saffron));
+    color: rgb(var(--accent-saffron-ink));
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 6px 20px -6px rgb(var(--accent-marigold) / 0.42);
+  }
+
+  .btn-pitambara:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+    box-shadow: 0 10px 24px -6px rgb(var(--accent-marigold) / 0.52);
+  }
+
+  .btn-brass-ghost {
+    background-color: rgb(var(--bg-surface) / 0.5);
+    border: 1px solid rgb(var(--border-brass) / 0.72);
+    color: rgb(var(--text-primary));
+    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-brass-ghost:hover {
+    background-color: rgb(var(--bg-elevated));
+    border-color: rgb(var(--accent-gold));
+    transform: translateY(-1px);
+  }
+}
+
+/* ============================================================
+   4. Meditative Keyframes & Motion Accessibility
+   ============================================================ */
+@keyframes stippled-halo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mala-bead-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgb(var(--accent-marigold) / 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgb(var(--tulsi-active) / 0.85));
+  }
+}
+
+@keyframes temple-lamp-bloom {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+    box-shadow: 0 0 0 0 rgb(var(--accent-marigold) / 0.45);
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+    box-shadow: 0 0 42px 12px rgb(var(--accent-gold) / 0.28);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+    box-shadow: 0 0 68px 24px rgb(var(--accent-gold) / 0);
+  }
+}
+
+@keyframes gentle-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes tassel-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
