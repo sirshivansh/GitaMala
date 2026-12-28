@@ -1,117 +1,194 @@
+<div align="center">
+
+<img src="./app/icon.svg" alt="GitaMala Peacock Crest" width="76" height="76" />
+
 # GitaMala
 
-A quiet sanctuary for daily **japa** on sacred Tulsi beads, chapter-by-chapter *Bhagavad-gītā As It Is* study tracking, shareable daily progress cards, and optional Supabase-backed community **saṅgha** boards.
+**A quiet sanctuary for daily _japa_, _Bhagavad-gītā As It Is_ study, and shareable daily _sādhana_ cards.**
 
-Built with Next.js (App Router), TypeScript (strict), Tailwind CSS v3, Framer Motion, and Supabase.
+<sub>हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे । हरे राम हरे राम राम राम हरे हरे ॥</sub>
+
+<br />
+
+![Next.js](https://img.shields.io/badge/Next.js-15-120E0B?style=flat-square&logo=nextdotjs&logoColor=E6B84D)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-120E0B?style=flat-square&logo=typescript&logoColor=E6B84D)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-v3.4-120E0B?style=flat-square&logo=tailwindcss&logoColor=E6B84D)
+![Supabase](https://img.shields.io/badge/Supabase-Optional-120E0B?style=flat-square&logo=supabase&logoColor=2F7D57)
+
+<br />
+
+**[How to Use](#-how-to-use-gitamala)** &nbsp;·&nbsp;
+**[Features](#-what-you-can-do)** &nbsp;·&nbsp;
+**[Run Locally](#-run-locally)** &nbsp;·&nbsp;
+**[Connect Supabase](#-connect-supabase-optional--free)**
+
+</div>
 
 ---
 
-## How to Use GitaMala (New User Guide)
+> [!TIP]
+> **New here? No account needed.** GitaMala works straight away in your browser and saves your progress automatically on your device.
 
-You can start using GitaMala immediately — no sign-up is required. Your progress saves automatically in your browser (`localStorage`), and syncs to the cloud when connected to Supabase.
+---
 
-### 1. Chant Your Daily Japa (`/studio`)
-Click **Chant Now** (or **Begin Japa Now** on the home page) to open the **Sacred Tulsi Mala Studio**:
-- **Count beads:** Tap the center medallion, or press **`Space` / `Enter`** on your keyboard. Press **`Backspace`** (or click **Undo**) to step back one bead.
-- **Complete a round:** When you reach the carved **Sumeru** head bead, a gentle temple bell chimes and 1 round is automatically added to your Daily Saṅkalpa and today's summary card.
-- **Auto-Pace mode:** Click **Start Auto-Pace** for a hands-free visual pacing ring (`2.5s–12.0s` per bead).
-- **Bead counts:** Choose **108 (Full)**, **54 (Half)**, **27 (Quarter)**, or enter any custom number (`9–216`).
-- **Mantra display:** Switch the 16-word Hare Kṛṣṇa Mahā-mantra banner between **Both**, **देवनागरी**, or **IAST**.
-- **Guided audio (optional):** Pick a configured track, paste your own **Custom Stream URL** (HTTPS MP3/OGG/M4A), or choose **Silent / Own Voice**. Speed adjustments (`0.6×–1.5×`) preserve natural vocal pitch.
-- **Preferences:** Expand **Bell, Haptics & Keyboard Controls** to toggle the Sumeru temple bell chime (with a **Test** button), mobile haptic vibration, soft wooden bead tap sound, keyboard shortcuts, and **Personal Devotional Mode** (hides your public rank on community boards while keeping your personal practice).
+## 🪷 How to Use GitaMala
 
-### 2. Practice Rooms (`/#chant-rooms`)
-From the home page, pick a **Guided Pace Preset** to jump straight into `/studio?room=<slug>`:
-- **Maṅgala Ārati Pace** (`1.0×`) — Steady traditional morning cadence.
-- **16-Round Steady Saṅkalpa** (`1.05×`) — Focused cadence for daily 16-round vows.
-- **Slow Beginner Pace** (`0.8×`) — Unrushed pace ideal for learning or meditative rounds.
+```mermaid
+flowchart LR
+    A["1. Chant Japa"] --> C["Daily Progress"]
+    B["2. Study Gita"] --> C
+    D["3. Log Offline Beads"] --> C
+    C --> E["4. Share Today's Card"]
+```
 
-When Supabase is connected and multiple devotees join the same room simultaneously, a live presence bar appears at the top showing how many devotees are chanting and letting you send a silent **Offer Praṇām** pulse.
+### 1. Chant Your Daily Japa
+Click **Chant Now** (top right) or **Begin Japa Now** to open the **Sacred Tulsi Mala Studio**.
 
-### 3. Track *Bhagavad-gītā As It Is* (`/#gita-tracker`)
-Browse all **18 chapters (700 verses)**:
-- Click any chapter card to open its **verse drawer**.
-- Update any verse through **`Not Started` → `Read` → `Studied Purport` → `Memorized`**.
-- Use the **Bookmark** icon to save favorite verses and the **Pen** icon to write private reflection notes.
-- Click **Vedabase** on any verse to read the official translation and purport on [vedabase.io](https://vedabase.io/en/library/bg/).
-- Use **Mark chapter read** to update unread verses in one click, or **Add grouped verse** (for example `1.16-18`) for combined printed verses.
-- Progress meters, status totals, and chapter percentage rings appear automatically as soon as you record your first verse.
+| What you want to do | How to do it |
+| :--- | :--- |
+| **Count a bead** | Tap the center medallion, or press **`Space`** / **`Enter`** |
+| **Go back one bead** | Click **Undo**, or press **`Backspace`** |
+| **Finish a round** | Reach the carved **Sumeru** bead — a temple bell chimes and `1` round is saved |
+| **Go hands-free** | Click **Start Auto-Pace** and slide between `2.5s–12.0s` per bead |
+| **Change bead count** | Pick **108 (Full)**, **54 (Half)**, **27 (Quarter)**, or custom (`9–216`) |
+| **Switch mantra script** | Toggle **Both**, **देवनागरी**, or **IAST** above the mala |
+| **Listen while chanting** | Choose a track, paste a **Custom Stream URL** (HTTPS), or stay in **Silent** mode. Speed (`0.6×–1.5×`) keeps natural voice pitch |
+| **Adjust bells & privacy** | Open **Bell, Haptics & Keyboard Controls** for temple bell test, phone vibration, wooden bead click sound, and **Personal Devotional Mode** |
 
-### 4. Log Offline Rounds & Sangha Boards (`/#sangha-board`)
-If you chant on physical Tulsi beads:
-- Click **Log Offline Rounds**, enter how many rounds you completed (or use **`+1`**, **`+4`**, **`+8`**, **`+16`**), add an optional note, confirm the sincere sādhana checkbox, and click **Offer Rounds**.
-- Logging more than 32 rounds at once saves privately for review before appearing on public boards.
-- Once real rounds exist in Supabase, **Sangha Boards** automatically displays **Devotees** and **Temples / Sanghas** views with **Daily / Weekly / Monthly / All-Time** tabs, country filter, and search.
+> **What is Personal Devotional Mode?** Turning it on hides your public rank on community boards while keeping your own practice completely intact.
+
+---
+
+### 2. Pick a Practice Room Pace
+Scroll to **Practice Rooms** on the home page to jump straight into the studio at a comfortable rhythm:
+
+| Room Preset | Speed | Best For |
+| :--- | :---: | :--- |
+| **Maṅgala Ārati Pace** | `1.0×` | Steady traditional morning chanting |
+| **16-Round Steady Saṅkalpa** | `1.05×` | Focused rhythm for daily 16-round vows |
+| **Slow Beginner Pace** | `0.8×` | Unrushed pronunciation & meditative rounds |
+
+When connected to Supabase and other devotees join the same room, a live strip appears at the top showing real participants and letting you send a silent **Offer Praṇām** pulse.
+
+---
+
+### 3. Track *Bhagavad-gītā As It Is*
+Scroll to the **18-Chapter Study Tracker** (all **700 verses**):
+
+1. **Tap any chapter** to open its verse drawer.
+2. **Mark your progress** on any verse:
+   - `Not Started` → `Read` → `Studied Purport` → `Memorized`
+3. **Save what speaks to you** using the **Bookmark** icon or write a private reflection with the **Pen** icon.
+4. **Read on Vedabase** by clicking **Vedabase** on any verse (opens the official page directly).
+5. **Shortcuts inside a chapter:**
+   - Click **Mark chapter read** to mark all pending verses in one click.
+   - Use **Add grouped verse** (e.g., `1.16-18`) for combined printed verses.
+
+<sub>Progress rings and summary meters stay hidden until you record your first verse — keeping the screen calm and uncluttered.</sub>
+
+---
+
+### 4. Log Rounds Chanted on Physical Beads
+Scroll to **Sangha Boards** and click **Log Offline Rounds**:
+
+1. Enter your completed rounds (or tap **`+1`**, **`+4`**, **`+8`**, **`+16`**).
+2. Add an optional note (e.g., *Morning walk*, *Ekādaśī vow*).
+3. Tick the sincere *sādhana* confirmation box and click **Offer Rounds**.
+
+- Logging **more than 32 rounds** at once still saves to your count and is held quietly for review before appearing on public boards.
+- **Sangha Boards** stay calm until real rounds exist; once recorded in Supabase, **Devotees** and **Temples / Sanghas** rankings appear with **Daily / Weekly / Monthly / All-Time** tabs, country filter, and search.
+
+---
 
 ### 5. Share Your Daily Progress Card
-Click the **Share icon** (`↗`) in the top navbar or next to your Daily Saṅkalpa pill in `/studio`:
-- Builds a clean card strictly from **today's real activity** — your rounds chanted, chanting duration (from live rounds), Gītā texts read/studied/memorized, chapters touched, and sample verse IDs.
-- Pick a format:
-  - **Story (`9:16`)** — `1080 × 1920` (Instagram Story / WhatsApp Status)
-  - **Portrait (`3:4`)** — `1080 × 1440` (Vertical Post)
-  - **Feed (`4:5`)** — `1080 × 1350` (Instagram Feed)
-  - **Square (`1:1`)** — `1080 × 1080` (Classic Square)
-- Switch card theme between **Sandhya Dark** and **Parchment Light**.
-- Optionally add your **name** and a short **today's reflection** (up to 120 characters).
-- Click **Share to Story / Apps** (mobile share sheet), **Download PNG**, or **Copy Image** (desktop clipboard).
+Click the **Share icon (`↗`)** in the top bar (or beside your Daily Saṅkalpa pill inside the Mala Studio) to turn **today's real activity** into a high-resolution image card.
 
-### 6. Themes & Home Screen App
-- Click the **Sun / Moon** icon in the top bar to switch between **Vrindavan Sandhya** (default dark) and **Sacred Parchment** (warm daylight).
-- On mobile, use your browser menu → **Add to Home Screen** to launch GitaMala in standalone full-screen mode.
+**What appears on the card** *(only non-zero items are shown)*:
+- Today's date & optional devotee name
+- Rounds chanted today (+ chanting duration for live rounds)
+- Gītā texts read / studied / memorized, chapters touched, & sample verse numbers (e.g., `BG 2.13 · 2.47`)
+- Optional short reflection quote *(up to 120 characters)*
 
----
+**Choose a format:**
 
-## Features Summary
+| Format | Ratio | Size (px) | Best For |
+| :--- | :---: | :---: | :--- |
+| **Story** | `9:16` | `1080 × 1920` | Instagram Story, WhatsApp Status |
+| **Portrait** | `3:4` | `1080 × 1440` | Vertical posts |
+| **Feed** | `4:5` | `1080 × 1350` | Instagram Feed |
+| **Square** | `1:1` | `1080 × 1080` | Classic square posts |
 
-- **Sacred Tulsi Mala Studio (`/studio`)** — Interactive SVG Tulsi mala, Sumeru head bead, marigold tassel, Auto-Pace loop, synchronized Mahā-mantra banner, pitch-preserved audio deck, synthesized Web Audio temple bell, haptics, and keyboard shortcuts.
-- **Practice Rooms (`/#chant-rooms`)** — Guided pace presets with optional real-time Supabase Presence and silent **Offer Praṇām** pulses when devotees are connected.
-- **18-Chapter Gītā Study Tracker (`/#gita-tracker`)** — All 700 verses with status tracking, grouped verses, bookmarks, private notes, bulk chapter updates, and direct Vedabase links.
-- **Sangha Boards (`/#sangha-board`)** — Honest empty state when no rounds exist; reveals full Devotee & Temple leaderboards once real sessions are recorded. Includes offline manual logging.
-- **Shareable Daily Summary Cards** — Multi-format (`9:16`, `3:4`, `4:5`, `1:1`) HTML5 Canvas PNG generator matching both sacred themes, powered strictly by today's real progress.
-- **Offline / Guest Mode** — Works with zero env keys via `localStorage` and syncs queued sessions automatically on Supabase sign-in.
+- Switch between **Sandhya Dark** and **Parchment Light** card themes.
+- Export with **Share to Story / Apps** (mobile), **Download PNG**, or **Copy Image** (desktop clipboard).
 
 ---
 
-## Local Development
+### 6. Switch Themes & Use Like a Mobile App
+- **Dark / Light Theme:** Click the **Sun / Moon** icon in the top navbar to switch between **Vrindavan Sandhya** (deep temple walnut & brass) and **Sacred Parchment** (warm sandstone daylight).
+- **Add to Home Screen:** Open GitaMala in your phone browser → menu → **Add to Home Screen** for full-screen daily *japa*.
+
+---
+
+## ✨ What You Can Do
+
+- **Zero clutter, zero fake numbers** — Global stats, progress rings, and leaderboards only display real data.
+- **Tactile Tulsi Mala Studio** — Natural matte Tulsi beads, cylindrical Sumeru bead, saffron tassel, gentle lamp bloom, synthesized Web Audio temple bell, haptics, and keyboard shortcuts.
+- **Complete 18-Chapter Gītā Tracker** — All 700 verses with grouped verse IDs, bookmarks, private notes, bulk marking, and direct [vedabase.io](https://vedabase.io/en/library/bg/) links.
+- **Shareable Daily Summary Cards** — Multi-format (`9:16`, `3:4`, `4:5`, `1:1`) Canvas PNG export matching both sacred themes.
+- **Works Offline First** — Saves in `localStorage` automatically and syncs queued sessions once connected to Supabase.
+
+---
+
+## 💻 Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open **http://localhost:3000** in your browser.
 
-### Scripts
-
-- `npm run dev` — Start the Next.js development server
-- `npm run typecheck` — Run strict TypeScript checking (`tsc --noEmit`)
-- `npm run lint` — Run ESLint
-- `npm run build` — Create a production build
-- `npm run start` — Serve the production build
+| Script | Purpose |
+| :--- | :--- |
+| `npm run dev` | Start the local development server |
+| `npm run typecheck` | Run strict TypeScript checking (`tsc --noEmit`) |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
 
 ---
 
-## Connecting Supabase (Optional, Free Tier)
+<details>
+<summary><strong>☁️ Connect Supabase (Optional & Free)</strong></summary>
+
+<br />
+
+Only needed if you want **cloud sync across devices**, **user accounts**, **live room presence**, and **shared Sangha boards**.
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** and run these two files **in order**:
-   1. `supabase/01_schema.sql` (extensions, tables, indexes, RLS policies, triggers, leaderboard & stats RPCs)
-   2. `supabase/02_seed.sql` (all 18 `gita_chapters_meta` rows totaling 700 verses + 3 starter `chant_rooms`)
-3. Copy `.env.local.example` to `.env.local` and fill in your project keys:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also accepted as a fallback)
-4. Optional environment variables:
-   - `NEXT_PUBLIC_GITAMALA_HERO_ARTWORK_URL` — Licensed Śrī Kṛṣṇa portrait URL framed inside the hero temple arch
-   - `NEXT_PUBLIC_GITAMALA_AUDIO_PRABHUPADA` — Licensed HTTPS stream (CORS-enabled)
-   - `NEXT_PUBLIC_GITAMALA_AUDIO_KIRTAN` — Licensed HTTPS kīrtana loop URL
-   - `NEXT_PUBLIC_GITAMALA_AUDIO_TANPURA` — Licensed HTTPS tanpura/flute drone URL
-   - `NEXT_PUBLIC_GITAMALA_AUDIO_BELL` — Licensed HTTPS bell sample URL (synthesized Web Audio bell is used if blank)
-5. In **Authentication → Providers**, enable **Email** (and **Google OAuth** if desired). Under **Authentication → URL Configuration → Redirect URLs**, add `http://localhost:3000/**` and your production domain.
-6. Check **Database → Security Advisor** to confirm RLS is enabled across all tables.
+2. In **SQL Editor**, run these two files **in order**:
+   1. `supabase/01_schema.sql` — Tables, indexes, RLS policies, triggers, and RPCs
+   2. `supabase/02_seed.sql` — All 18 `gita_chapters_meta` rows (700 verses) + 3 starter `chant_rooms`
+3. Copy `.env.local.example` to `.env.local` and fill in your keys:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+   ```
+   <sub>Legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported as a fallback.</sub>
+4. *(Optional)* Add licensed URLs for custom artwork or audio streams:
+   - `NEXT_PUBLIC_GITAMALA_HERO_ARTWORK_URL` — Custom Śrī Kṛṣṇa portrait for the hero arch
+   - `NEXT_PUBLIC_GITAMALA_AUDIO_PRABHUPADA` / `_KIRTAN` / `_TANPURA` / `_BELL` — CORS-enabled HTTPS audio streams
+5. In **Authentication → Providers**, enable **Email** (and **Google OAuth** if desired). Under **Authentication → URL Configuration → Redirect URLs**, add `http://localhost:3000/**` and your live domain.
+6. Check **Database → Security Advisor** to verify RLS is active across all tables.
 
----
+</details>
 
-## Copyright & Devotional Design Notes
+<details>
+<summary><strong>📜 Copyright & Design Notes</strong></summary>
 
-- No copyrighted BBT translations, purports, or audio binaries are bundled in this repository; all verse links point outward to [vedabase.io](https://vedabase.io/en/library/bg/).
-- Audio tracks are pluggable via HTTPS URLs or environment variables, with a built-in Web Audio API brass temple bell chime fallback.
+<br />
+
+- No copyrighted BBT translations, purports, or audio files are bundled in this repository. All verse links open directly on [vedabase.io](https://vedabase.io/en/library/bg/).
+- Audio tracks are strictly pluggable via HTTPS URLs or environment variables, with a built-in Web Audio API temple bell chime fallback.
+
+</details>
