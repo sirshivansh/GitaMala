@@ -7,6 +7,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { APP_CONFIG } from "@/lib/app-config";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -51,12 +52,33 @@ export const metadata: Metadata = {
     template: `%s · ${APP_CONFIG.name}`,
   },
   description:
-    "A calm global sangha to chant daily japa on natural Tulsi beads, track Bhagavad-gita As It Is across all 18 chapters (700 verses), and chant together silently worldwide.",
+    "A calm sanctuary to chant daily japa on natural Tulsi beads, track Bhagavad-gita As It Is across all 18 chapters (700 verses), and share daily sadhana cards.",
   applicationName: APP_CONFIG.name,
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: APP_CONFIG.shortName,
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#120E0B" },
     { media: "(prefers-color-scheme: light)", color: "#FAF3E3" },
@@ -83,7 +105,10 @@ export default function RootLayout({
       data-theme="dark"
       suppressHydrationWarning
     >
-      <body className="font-body antialiased">{children}</body>
+      <body className="font-body antialiased">
+        {children}
+        <PwaInstallPrompt />
+      </body>
     </html>
   );
 }

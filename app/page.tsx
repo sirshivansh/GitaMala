@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, BookOpen, Moon, Share2, Sparkles, Sun } from "lucide-react";
+import { Award, BookOpen, Gauge, Moon, Share2, Sparkles, Sun } from "lucide-react";
 import { APP_CONFIG } from "@/lib/app-config";
 import { DailySummaryModal } from "@/components/DailySummaryModal";
 import { LandingHero, type GlobalStats } from "@/components/LandingHero";
@@ -146,13 +146,13 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen pb-20 md:pb-8">
-      {/* Top Navbar — minimal, no redundant Chant Studio link */}
-      <header className="sticky top-0 z-40 border-b border-temple-divider/80 bg-temple-walnut/85 backdrop-blur-md">
+    <div className="min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
+      {/* Top Navbar — minimal, safe-area aware for mobile */}
+      <header className="pt-safe sticky top-0 z-40 border-b border-temple-divider/80 bg-temple-walnut/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5">
             <PeacockCrestIcon />
-            <span className="font-display text-lg font-semibold tracking-[0.04em] text-ink-primary">
+            <span className="font-display text-base font-semibold tracking-[0.04em] text-ink-primary sm:text-lg">
               {APP_CONFIG.name}
             </span>
           </Link>
@@ -276,30 +276,37 @@ export default function HomePage() {
         </p>
       </footer>
 
-      {/* Mobile Bottom Tab Navigation */}
+      {/* Mobile Bottom Tab Navigation — 4 balanced thumb targets + safe-area */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-temple-divider bg-temple-walnut/95 backdrop-blur-md md:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-temple-divider bg-temple-walnut/95 backdrop-blur-md md:hidden"
       >
         <Link
           href="/studio"
-          className="flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-temple-gold"
+          className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-temple-gold active:bg-temple-elevated/60"
         >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <Sparkles className="h-[18px] w-[18px]" aria-hidden="true" />
           Japa
         </Link>
         <a
-          href="#gita-tracker"
-          className="flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary"
+          href="#chant-rooms"
+          className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary active:bg-temple-elevated/60"
         >
-          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          <Gauge className="h-[18px] w-[18px]" aria-hidden="true" />
+          Rooms
+        </a>
+        <a
+          href="#gita-tracker"
+          className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary active:bg-temple-elevated/60"
+        >
+          <BookOpen className="h-[18px] w-[18px]" aria-hidden="true" />
           Gītā
         </a>
         <a
           href="#sangha-board"
-          className="flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary"
+          className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary active:bg-temple-elevated/60"
         >
-          <Award className="h-4 w-4" aria-hidden="true" />
+          <Award className="h-[18px] w-[18px]" aria-hidden="true" />
           Sangha
         </a>
       </nav>

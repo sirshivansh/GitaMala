@@ -183,14 +183,19 @@ export function GitaTrackerGrid({
     };
   }, []);
 
-  // Close drawer on Escape
+  // Close drawer on Escape and lock body scroll while open on mobile
   useEffect(() => {
     if (!activeChapter) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setActiveChapter(null);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [activeChapter]);
 
   const showToast = (msg: string) => {
@@ -435,7 +440,7 @@ export function GitaTrackerGrid({
               placeholder="Search chapter title or number…"
               value={chapterSearch}
               onChange={(e) => setChapterSearch(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-rosewood/80 pl-9 pr-3 text-sm text-ink-primary placeholder:text-ink-muted/70 focus:border-temple-gold focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-rosewood/80 pl-9 pr-3 text-base text-ink-primary placeholder:text-ink-muted/70 focus:border-temple-gold focus:outline-none sm:text-sm"
             />
           </label>
         </div>
@@ -522,7 +527,7 @@ export function GitaTrackerGrid({
         ) : null}
 
         {/* 18-Chapter Grid */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {filteredChapters.map((ch) => {
             const st = chapterStatsMap[ch.chapter] ?? {
               engaged: 0,
@@ -544,7 +549,7 @@ export function GitaTrackerGrid({
                   setExpandedNoteId(null);
                   setCustomGroupError(null);
                 }}
-                className={`surface-plaque group flex items-center gap-4 rounded-2xl p-4 text-left transition-all duration-hover ease-meditative hover:-translate-y-0.5 hover:border-temple-brass focus-visible:outline-2 focus-visible:outline-temple-gold ${
+                className={`surface-plaque group flex min-h-[76px] items-center gap-3.5 rounded-2xl p-4 text-left transition-all duration-hover ease-meditative hover:-translate-y-0.5 hover:border-temple-brass focus-visible:outline-2 focus-visible:outline-temple-gold active:scale-[0.99] sm:gap-4 ${
                   isComplete ? "border-temple-emerald/60" : ""
                 }`}
               >
@@ -609,23 +614,23 @@ export function GitaTrackerGrid({
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ duration: 0.3, ease: MEDITATIVE_EASE }}
-                className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-temple-brass/60 bg-temple-walnut shadow-2xl"
+                className="relative z-10 flex h-[100dvh] w-full max-w-2xl flex-col border-l border-temple-brass/60 bg-temple-walnut shadow-2xl"
               >
                 {/* Drawer Header */}
-                <div className="border-b border-temple-divider bg-temple-rosewood/95 px-5 py-4">
+                <div className="pt-safe border-b border-temple-divider bg-temple-rosewood/95 px-4 pb-3.5 pt-4 sm:px-5">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="tabular-counter text-[11px] font-semibold uppercase tracking-[0.18em] text-temple-gold">
                         Chapter {activeChapter.chapter} ·{" "}
                         {activeChapter.verseCount} Verses
                       </p>
                       <h3
                         id="chapter-drawer-title"
-                        className="mt-0.5 font-sanskrit text-xl text-ink-primary"
+                        className="mt-0.5 truncate font-sanskrit text-lg text-ink-primary sm:text-xl"
                       >
                         {activeChapter.sanskritName}
                       </h3>
-                      <p className="font-iast text-sm text-ink-secondary">
+                      <p className="line-clamp-1 font-iast text-xs text-ink-secondary sm:text-sm">
                         {activeChapter.iastName} — {activeChapter.englishTitle}
                       </p>
                     </div>
@@ -633,24 +638,24 @@ export function GitaTrackerGrid({
                       type="button"
                       onClick={() => setActiveChapter(null)}
                       aria-label="Close chapter drawer"
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-temple-divider text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-temple-divider text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
                     >
                       <X className="h-5 w-5" />
                     </button>
                   </div>
 
                   {/* Drawer Bulk Action + Search + Filter */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center">
                     <button
                       type="button"
                       onClick={handleMarkChapterRead}
-                      className="btn-pitambara inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+                      className="btn-pitambara inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
                     >
                       <CheckCheck className="h-4 w-4" aria-hidden="true" />
                       Mark chapter read
                     </button>
 
-                    <label className="relative min-w-[160px] flex-1">
+                    <label className="relative min-w-0 flex-1">
                       <Search
                         className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
                         aria-hidden="true"
@@ -660,12 +665,13 @@ export function GitaTrackerGrid({
                         placeholder="Filter verse (e.g. 2.13) or note…"
                         value={verseSearch}
                         onChange={(e) => setVerseSearch(e.target.value)}
-                        className="min-h-[40px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 pl-8 pr-3 text-xs text-ink-primary placeholder:text-ink-muted/70 focus:border-temple-gold focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 pl-8 pr-3 text-base text-ink-primary placeholder:text-ink-muted/70 focus:border-temple-gold focus:outline-none sm:text-xs"
                       />
                     </label>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  {/* Single-row horizontally scrollable filter chips on mobile */}
+                  <div className="no-scrollbar -mx-1 mt-3 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap">
                     {(
                       [
                         { key: "all", label: "All" },
@@ -680,7 +686,7 @@ export function GitaTrackerGrid({
                         key={chip.key}
                         type="button"
                         onClick={() => setFilterMode(chip.key)}
-                        className={`min-h-[32px] rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                        className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors sm:min-h-[32px] sm:px-2.5 sm:text-[11px] ${
                           filterMode === chip.key
                             ? "border-temple-gold bg-temple-gold/20 text-ink-primary"
                             : "border-temple-divider text-ink-secondary hover:border-temple-brass"
@@ -693,7 +699,7 @@ export function GitaTrackerGrid({
                 </div>
 
                 {/* Verse Rows List */}
-                <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
+                <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-5">
                   {/* Flexible Grouped Verse ID Creator (supports printed combined verses like 1.16-18) */}
                   <form
                     onSubmit={handleAddGroupedVerse}
@@ -711,11 +717,11 @@ export function GitaTrackerGrid({
                           setCustomGroupInput(e.target.value);
                           setCustomGroupError(null);
                         }}
-                        className="tabular-counter min-h-[34px] w-32 rounded-lg border border-temple-divider bg-temple-walnut/80 px-2.5 text-xs text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                        className="tabular-counter min-h-[38px] w-32 rounded-lg border border-temple-divider bg-temple-walnut/80 px-2.5 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:min-h-[34px] sm:text-xs"
                       />
                       <button
                         type="submit"
-                        className="btn-brass-ghost inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium"
+                        className="btn-brass-ghost inline-flex min-h-[38px] items-center gap-1 rounded-lg px-3 text-xs font-medium sm:min-h-[34px] sm:px-2.5"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         Add
@@ -748,10 +754,10 @@ export function GitaTrackerGrid({
                       return (
                         <div
                           key={verseId}
-                          className="rounded-xl border border-temple-divider bg-temple-rosewood/70 p-3 transition-colors hover:border-temple-brass/70"
+                          className="rounded-xl border border-temple-divider bg-temple-rosewood/70 p-3.5 transition-colors hover:border-temple-brass/70"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2">
                               <span className="tabular-counter font-display text-sm font-semibold text-temple-gold">
                                 BG {verseId}
                               </span>
@@ -777,14 +783,14 @@ export function GitaTrackerGrid({
                                     ? `Remove bookmark on ${verseId}`
                                     : `Bookmark ${verseId}`
                                 }
-                                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border transition-colors ${
+                                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border transition-colors sm:min-h-[34px] sm:min-w-[34px] ${
                                   entry.is_bookmarked
                                     ? "border-temple-lavender/70 bg-temple-lavender/20 text-temple-lavender"
                                     : "border-temple-divider text-ink-muted hover:text-ink-primary"
                                 }`}
                               >
                                 <Bookmark
-                                  className="h-3.5 w-3.5"
+                                  className="h-4 w-4 sm:h-3.5 sm:w-3.5"
                                   fill={
                                     entry.is_bookmarked
                                       ? "currentColor"
@@ -801,23 +807,23 @@ export function GitaTrackerGrid({
                                   )
                                 }
                                 aria-label={`Personal notes for ${verseId}`}
-                                className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border transition-colors ${
+                                className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border transition-colors sm:min-h-[34px] sm:min-w-[34px] ${
                                   entry.personal_notes || isNoteOpen
                                     ? "border-temple-gold/60 bg-temple-gold/10 text-temple-gold"
                                     : "border-temple-divider text-ink-muted hover:text-ink-primary"
                                 }`}
                               >
-                                <PenLine className="h-3.5 w-3.5" />
+                                <PenLine className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                               </button>
 
                               <a
                                 href={vedabaseUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-temple-brass/60 bg-temple-walnut/50 px-2.5 text-[11px] font-medium text-ink-secondary hover:border-temple-gold hover:text-temple-gold"
+                                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-temple-brass/60 bg-temple-walnut/50 px-3 text-xs font-medium text-ink-secondary hover:border-temple-gold hover:text-temple-gold sm:min-h-[34px] sm:px-2.5 sm:text-[11px]"
                               >
                                 <BookOpen
-                                  className="h-3 w-3"
+                                  className="h-3.5 w-3.5 sm:h-3 sm:w-3"
                                   aria-hidden="true"
                                 />
                                 Vedabase
@@ -829,8 +835,8 @@ export function GitaTrackerGrid({
                             </div>
                           </div>
 
-                          {/* Status Selector Pills */}
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {/* Status Selector Pills — comfortable 2×2 grid on phones */}
+                          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                             {STATUS_ORDER.map((statusKey) => {
                               const active = entry.status === statusKey;
                               return (
@@ -846,7 +852,7 @@ export function GitaTrackerGrid({
                                       }
                                     )
                                   }
-                                  className={`min-h-[32px] rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                                  className={`min-h-[40px] rounded-lg border px-2.5 text-xs font-medium transition-colors sm:min-h-[32px] sm:text-[11px] ${
                                     active
                                       ? "border-temple-gold bg-temple-saffron text-temple-saffronInk"
                                       : "border-temple-divider/80 bg-temple-walnut/40 text-ink-secondary hover:border-temple-brass"
@@ -877,7 +883,7 @@ export function GitaTrackerGrid({
                                     personal_notes: e.target.value,
                                   })
                                 }
-                                className="w-full rounded-lg border border-temple-divider bg-temple-walnut/80 p-2.5 text-xs leading-relaxed text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                                className="w-full rounded-lg border border-temple-divider bg-temple-walnut/80 p-2.5 text-base leading-relaxed text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-xs"
                               />
                             </div>
                           )}
@@ -888,9 +894,9 @@ export function GitaTrackerGrid({
                 </div>
 
                 {/* Drawer Footer */}
-                <div className="flex items-center justify-between border-t border-temple-divider bg-temple-rosewood/95 px-5 py-3 text-xs text-ink-muted">
+                <div className="pb-safe flex flex-wrap items-center justify-between gap-2 border-t border-temple-divider bg-temple-rosewood/95 px-4 py-3 text-xs text-ink-muted sm:px-5">
                   <span>
-                    Text references link outward to{" "}
+                    Verse links open on{" "}
                     <a
                       href="https://vedabase.io/en/library/bg/"
                       target="_blank"

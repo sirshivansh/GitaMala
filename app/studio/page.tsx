@@ -113,7 +113,7 @@ function StudioInner() {
     : undefined;
 
   return (
-    <main className="min-h-screen py-4">
+    <main className="pt-safe pb-safe min-h-[100dvh] py-4">
       <div className="mx-auto mb-2 flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"

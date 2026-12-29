@@ -129,14 +129,19 @@ export function DailySummaryModal({
     }
   }, [open, serverTodayRounds, gitaProgress, extraSessionRounds, defaultTheme, defaultName]);
 
-  // Escape to close
+  // Escape to close & lock body scroll while modal is open
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   // Render live Canvas preview whenever options change
@@ -247,7 +252,7 @@ export function DailySummaryModal({
       <AnimatePresence>
         {open && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="daily-card-modal-title"
@@ -266,7 +271,7 @@ export function DailySummaryModal({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.26, ease: MEDITATIVE_EASE }}
-              className="surface-plaque relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-temple-brass/70"
+              className="surface-plaque pb-safe relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border-temple-brass/70 sm:rounded-2xl"
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-temple-divider bg-temple-rosewood/95 px-5 py-3.5">
@@ -292,13 +297,13 @@ export function DailySummaryModal({
               </div>
 
               {/* Body */}
-              <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 lg:grid-cols-12">
+              <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto overscroll-y-contain p-4 sm:p-5 lg:grid-cols-12">
                 {/* LEFT: Live Canvas Preview */}
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-temple-divider/70 bg-temple-walnut/60 p-4 lg:col-span-7">
-                  <div className="flex max-h-[54vh] w-full items-center justify-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-temple-divider/70 bg-temple-walnut/60 p-3 sm:p-4 lg:col-span-7">
+                  <div className="flex max-h-[38dvh] w-full items-center justify-center lg:max-h-[54vh]">
                     <canvas
                       ref={canvasRef}
-                      className="max-h-[52vh] w-auto max-w-full rounded-xl shadow-temple-card"
+                      className="max-h-[36dvh] w-auto max-w-full rounded-xl shadow-temple-card lg:max-h-[52vh]"
                       style={{
                         aspectRatio: `${activeSpec.width} / ${activeSpec.height}`,
                       }}
@@ -405,7 +410,7 @@ export function DailySummaryModal({
                         placeholder="Leave blank to share anonymously"
                         value={devoteeName}
                         onChange={(e) => handleNameChange(e.target.value)}
-                        className="min-h-[42px] w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 text-sm text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                        className="min-h-[42px] w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
                       />
                     </label>
 
@@ -422,7 +427,7 @@ export function DailySummaryModal({
                         placeholder="A short realization or daily saṅkalpa…"
                         value={reflection}
                         onChange={(e) => setReflection(e.target.value)}
-                        className="w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 py-2 text-xs leading-relaxed text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                        className="w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 py-2 text-base leading-relaxed text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-xs"
                       />
                     </label>
                   </div>

@@ -837,7 +837,7 @@ export function TulsiMalaStudio({
           </div>
 
           {/* Daily Sankalpa Pill */}
-          <div className="surface-plaque flex items-center gap-4 rounded-xl px-4 py-2.5">
+          <div className="surface-plaque flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 sm:justify-start sm:gap-4 sm:px-4">
             <div>
               <span className="block text-[11px] uppercase tracking-[0.14em] text-ink-muted">
                 Daily Saṅkalpa
@@ -957,7 +957,7 @@ export function TulsiMalaStudio({
             </div>
 
             {/* Interactive SVG Mala Ring */}
-            <div className="relative flex w-full max-w-[420px] select-none items-center justify-center">
+            <div className="relative flex w-full max-w-[330px] select-none items-center justify-center sm:max-w-[420px]">
               {/* Completion Lamp Bloom Ring */}
               <AnimatePresence>
                 {showBloom && (
@@ -1260,18 +1260,18 @@ export function TulsiMalaStudio({
                 type="button"
                 onClick={() => advanceBead("manual")}
                 aria-label={`Count next bead (${completedBeads} of ${beadsPerRound} completed)`}
-                className="group absolute left-1/2 top-1/2 z-20 flex h-[168px] w-[168px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-temple-brass/75 bg-temple-elevated/95 text-center shadow-temple-card transition-all duration-hover ease-meditative hover:border-temple-gold focus-visible:outline-2 focus-visible:outline-temple-gold active:scale-[0.97] sm:h-[174px] sm:w-[174px]"
+                className="group absolute left-1/2 top-1/2 z-20 flex h-[138px] w-[138px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-temple-brass/75 bg-temple-elevated/95 text-center shadow-temple-card transition-all duration-hover ease-meditative hover:border-temple-gold focus-visible:outline-2 focus-visible:outline-temple-gold active:scale-[0.97] sm:h-[174px] sm:w-[174px]"
               >
                 <span className="font-body text-[10px] font-medium uppercase tracking-[0.2em] text-temple-gold">
                   {completedBeads === 0 ? "Sumeru" : `Round ${sessionRounds + 1}`}
                 </span>
-                <span className="tabular-counter mt-0.5 font-display text-5xl font-semibold leading-none text-ink-primary">
+                <span className="tabular-counter mt-0.5 font-display text-4xl font-semibold leading-none text-ink-primary sm:text-5xl">
                   {completedBeads}
                 </span>
-                <span className="tabular-counter mt-1 text-xs text-ink-muted">
+                <span className="tabular-counter mt-1 text-[11px] text-ink-muted sm:text-xs">
                   of {beadsPerRound} beads
                 </span>
-                <span className="mt-2.5 text-[11px] font-medium text-ink-secondary transition-colors group-hover:text-temple-gold">
+                <span className="mt-1.5 text-[10px] font-medium text-ink-secondary transition-colors group-hover:text-temple-gold sm:mt-2.5 sm:text-[11px]">
                   {isAutoPaceRunning ? "Tap to advance" : "Tap · or Space"}
                 </span>
               </button>
@@ -1451,7 +1451,7 @@ export function TulsiMalaStudio({
                       setCustomAudioUrl(e.target.value);
                       setAudioError(null);
                     }}
-                    className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 text-sm text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/70 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
                   />
                 </div>
               )}
@@ -1625,7 +1625,7 @@ export function TulsiMalaStudio({
                       max={APP_CONFIG.maxBeadsPerRound}
                       value={customBeadInput}
                       onChange={(e) => setCustomBeadInput(e.target.value)}
-                      className="tabular-counter min-h-[42px] w-20 rounded-xl border border-temple-divider bg-temple-walnut/60 px-2.5 text-center text-xs text-ink-primary focus:border-temple-gold focus:outline-none"
+                      className="tabular-counter min-h-[42px] w-20 rounded-xl border border-temple-divider bg-temple-walnut/60 px-2.5 text-center text-base text-ink-primary focus:border-temple-gold focus:outline-none sm:text-xs"
                     />
                     <button
                       type="submit"

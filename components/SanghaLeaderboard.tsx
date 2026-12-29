@@ -557,7 +557,7 @@ export function SanghaLeaderboard({
         <AnimatePresence>
           {logOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="manual-log-title"
@@ -576,7 +576,7 @@ export function SanghaLeaderboard({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96, y: 12 }}
                 transition={{ duration: 0.24, ease: MEDITATIVE_EASE }}
-                className="surface-plaque relative z-10 w-full max-w-md rounded-2xl border-temple-brass/70 p-6"
+                className="surface-plaque pb-safe relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-3xl border-temple-brass/70 p-5 sm:rounded-2xl sm:p-6"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -656,7 +656,7 @@ export function SanghaLeaderboard({
                     placeholder="Chanted during Mangala Ārati…"
                     value={manualNote}
                     onChange={(e) => setManualNote(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-sm text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
                   />
                 </div>
 

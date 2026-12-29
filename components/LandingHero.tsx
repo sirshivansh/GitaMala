@@ -390,7 +390,7 @@ export function LandingHero({
               </div>
             )}
 
-            <h1 className="font-display text-4xl font-semibold leading-[1.14] tracking-[0.03em] text-ink-primary sm:text-5xl lg:text-[3.35rem]">
+            <h1 className="font-display text-[2rem] font-semibold leading-[1.15] tracking-[0.03em] text-ink-primary sm:text-5xl lg:text-[3.35rem]">
               Offer Every Round.{" "}
               <span className="text-temple-gold">Walk the Gītā</span> Together.
             </h1>
@@ -410,11 +410,11 @@ export function LandingHero({
               हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे । हरे राम हरे राम राम राम हरे हरे ॥
             </p>
 
-            {/* Primary Actions */}
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            {/* Primary Actions — full-width easy thumb taps on small phones */}
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
               <Link
                 href="/studio"
-                className="btn-pitambara inline-flex min-h-[50px] items-center gap-2 rounded-xl px-6 text-sm font-semibold"
+                className="btn-pitambara inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold sm:w-auto"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Begin Japa Now
@@ -423,7 +423,7 @@ export function LandingHero({
 
               <a
                 href={gitaHref}
-                className="btn-brass-ghost inline-flex min-h-[50px] items-center gap-2 rounded-xl px-6 text-sm font-medium"
+                className="btn-brass-ghost inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-medium sm:w-auto"
               >
                 <BookOpen
                   className="h-4 w-4 text-temple-gold"
@@ -462,7 +462,7 @@ export function LandingHero({
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.85, delay: 0.1, ease: MEDITATIVE_EASE }}
-            className="relative mx-auto w-full max-w-[360px] lg:col-span-5 lg:max-w-[390px]"
+            className="relative mx-auto w-full max-w-[268px] sm:max-w-[340px] lg:col-span-5 lg:max-w-[390px]"
           >
             <div
               className="halo-stippled animate-halo-spin pointer-events-none absolute -inset-6 rounded-full"

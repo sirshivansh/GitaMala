@@ -83,15 +83,25 @@
     font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
   }
 
   body {
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: rgb(var(--bg-canvas));
     background-image:
       radial-gradient(ellipse 65% 45% at 72% 14%, rgb(var(--bg-shyama-wash) / 0.55), transparent 72%),
       radial-gradient(ellipse 50% 40% at 22% 0%, rgb(var(--accent-gold) / 0.06), transparent 65%);
     color: rgb(var(--text-primary));
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   :focus-visible {
@@ -111,6 +121,23 @@
 @layer components {
   .tabular-counter {
     font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .surface-plaque {
