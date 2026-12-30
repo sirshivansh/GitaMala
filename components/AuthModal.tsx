@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -425,6 +426,26 @@ export function AuthModal({
                       {message}
                     </p>
                   )}
+
+                  <p className="text-center text-[11px] leading-relaxed text-ink-muted">
+                    By signing in, you agree to our{" "}
+                    <Link
+                      href="/terms"
+                      onClick={onClose}
+                      className="text-temple-gold hover:underline"
+                    >
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/privacy"
+                      onClick={onClose}
+                      className="text-temple-gold hover:underline"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
                 </div>
               )}
             </motion.div>

@@ -325,6 +325,17 @@ export default function HomePage() {
           </a>
           .
         </p>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px]">
+          <Link href="/privacy" className="transition-colors hover:text-temple-gold">
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true" className="text-temple-divider">
+            ·
+          </span>
+          <Link href="/terms" className="transition-colors hover:text-temple-gold">
+            Terms of Service
+          </Link>
+        </div>
       </footer>
 
       {/* Mobile Bottom Tab Navigation — 4 balanced thumb targets + safe-area */}
