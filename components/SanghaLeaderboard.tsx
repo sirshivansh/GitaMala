@@ -2,9 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
-  AlertCircle,
   Award,
   Flame,
   Globe,
@@ -13,10 +11,8 @@ import {
   Search,
   Sparkles,
   Users,
-  X,
 } from "lucide-react";
-import { APP_CONFIG } from "@/lib/app-config";
-import { recordLocalDailyRound } from "@/lib/daily-summary";
+import { SelfEntryModal } from "@/components/SelfEntryModal";
 
 export type LeaderboardPeriod = "daily" | "weekly" | "monthly" | "all_time";
 
@@ -62,6 +58,7 @@ export interface SanghaLeaderboardProps {
   groupEntries?: SanghaGroupEntry[];
   onManualLog?: (payload: ManualLogPayload) => void | Promise<void>;
   onPeriodChange?: (period: LeaderboardPeriod) => void;
+  onLocalDataChanged?: (todayRounds: number, todayNaam: number) => void;
 }
 
 const COUNTRY_NAMES: Record<string, string> = {
@@ -73,9 +70,6 @@ const COUNTRY_NAMES: Record<string, string> = {
   DE: "Germany",
   CA: "Canada",
 };
-
-const SOFT_DAILY_MANUAL_WARN_THRESHOLD = 32;
-const MEDITATIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function countryFlag(code: string | null): string {
   if (!code || code.length !== 2) return "";
@@ -107,18 +101,13 @@ export function SanghaLeaderboard({
   groupEntries = [],
   onManualLog,
   onPeriodChange,
+  onLocalDataChanged,
 }: SanghaLeaderboardProps) {
   const [period, setPeriod] = useState<LeaderboardPeriod>("daily");
   const [view, setView] = useState<"devotees" | "groups">("devotees");
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-
-  // Manual Offline Log Modal state
   const [logOpen, setLogOpen] = useState<boolean>(false);
-  const [manualRounds, setManualRounds] = useState<string>("4");
-  const [manualNote, setManualNote] = useState<string>("");
-  const [pledgeAccepted, setPledgeAccepted] = useState<boolean>(false);
-  const [logFeedback, setLogFeedback] = useState<string | null>(null);
 
   const hasAnyRecords = entries.length > 0 || groupEntries.length > 0;
 
@@ -162,45 +151,7 @@ export function SanghaLeaderboard({
     if (onPeriodChange) onPeriodChange(next);
   };
 
-  const parsedManualRounds = Math.max(0, Math.floor(Number(manualRounds) || 0));
-  const exceedsSoftThreshold =
-    parsedManualRounds > SOFT_DAILY_MANUAL_WARN_THRESHOLD;
-
-  const submitManualLog = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (parsedManualRounds < 1 || !pledgeAccepted) return;
-
-    const payload: ManualLogPayload = {
-      mode: "quick_manual",
-      is_manual_log: true,
-      rounds_chanted: parsedManualRounds,
-      beads_per_round: APP_CONFIG.defaultBeadsPerRound,
-      note: manualNote.trim() || null,
-      integrity_flag: exceedsSoftThreshold,
-      integrity_reason: exceedsSoftThreshold
-        ? `manual_bulk_log_above_${SOFT_DAILY_MANUAL_WARN_THRESHOLD}`
-        : null,
-    };
-
-    recordLocalDailyRound(parsedManualRounds, 0, payload.note);
-
-    if (onManualLog) {
-      await onManualLog(payload);
-    }
-
-    setLogOpen(false);
-    setManualNote("");
-    setPledgeAccepted(false);
-    setLogFeedback(
-      exceedsSoftThreshold
-        ? `Saved ${parsedManualRounds} rounds privately for review.`
-        : `Offered ${parsedManualRounds} offline rounds to your sādhana log.`
-    );
-    setTimeout(() => setLogFeedback(null), 4500);
-  };
-
   return (
-    <MotionConfig reducedMotion="user">
       <section
         id="sangha-board"
         aria-label="Sangha Boards"
@@ -224,20 +175,10 @@ export function SanghaLeaderboard({
               className="btn-pitambara inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Log Offline Rounds
+              Log Rounds / Naam
             </button>
           )}
         </div>
-
-        {logFeedback && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-temple-emerald/60 bg-temple-emerald/15 px-4 py-2 text-xs text-ink-primary">
-            <Sparkles
-              className="h-4 w-4 text-temple-emerald"
-              aria-hidden="true"
-            />
-            {logFeedback}
-          </div>
-        )}
 
         {!hasAnyRecords ? (
           /* Clean Empty State — no filter clutter or empty table chrome */
@@ -553,149 +494,13 @@ export function SanghaLeaderboard({
           </div>
         )}
 
-        {/* Quick Manual / Offline Log Modal */}
-        <AnimatePresence>
-          {logOpen && (
-            <div
-              className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="manual-log-title"
-            >
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/70 backdrop-blur-[2px]"
-                onClick={() => setLogOpen(false)}
-              />
-
-              <motion.form
-                onSubmit={submitManualLog}
-                initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                transition={{ duration: 0.24, ease: MEDITATIVE_EASE }}
-                className="surface-plaque pb-safe relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-y-contain rounded-t-3xl border-temple-brass/70 p-5 sm:rounded-2xl sm:p-6"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-temple-gold">
-                      Physical Tulsi Beads
-                    </p>
-                    <h3
-                      id="manual-log-title"
-                      className="mt-0.5 font-display text-xl font-semibold text-ink-primary"
-                    >
-                      Log Offline Rounds
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLogOpen(false)}
-                    aria-label="Close offline log modal"
-                    className="rounded-lg border border-temple-divider p-2 text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="mt-5">
-                  <label
-                    htmlFor="manual-rounds-input"
-                    className="mb-1.5 block text-xs font-medium text-ink-secondary"
-                  >
-                    Completed rounds (108 beads each)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="manual-rounds-input"
-                      type="number"
-                      min={1}
-                      max={192}
-                      required
-                      value={manualRounds}
-                      onChange={(e) => setManualRounds(e.target.value)}
-                      className="tabular-counter min-h-[46px] w-28 rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-center text-lg font-semibold text-ink-primary focus:border-temple-gold focus:outline-none"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {[1, 4, 8, 16].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setManualRounds(String(preset))}
-                          className="tabular-counter min-h-[40px] rounded-lg border border-temple-divider bg-temple-walnut/50 px-2.5 text-xs text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
-                        >
-                          +{preset}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {exceedsSoftThreshold && (
-                  <p className="mt-3 flex items-start gap-2 rounded-xl border border-temple-marigold/50 bg-temple-marigold/10 p-2.5 text-xs text-ink-secondary">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-temple-marigold" />
-                    Logging over {SOFT_DAILY_MANUAL_WARN_THRESHOLD} rounds at
-                    once is still saved to your personal count and quietly held
-                    for review before appearing on public boards.
-                  </p>
-                )}
-
-                <div className="mt-4">
-                  <label
-                    htmlFor="manual-note-input"
-                    className="mb-1 block text-xs font-medium text-ink-secondary"
-                  >
-                    Optional note (e.g. Ekādaśī vow, morning walk)
-                  </label>
-                  <input
-                    id="manual-note-input"
-                    type="text"
-                    maxLength={140}
-                    placeholder="Chanted during Mangala Ārati…"
-                    value={manualNote}
-                    onChange={(e) => setManualNote(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
-                  />
-                </div>
-
-                <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-temple-divider/80 bg-temple-walnut/40 p-3 text-xs text-ink-secondary">
-                  <input
-                    type="checkbox"
-                    checked={pledgeAccepted}
-                    onChange={(e) => setPledgeAccepted(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-temple-saffron"
-                    required
-                  />
-                  <span>
-                    I humbly confirm these rounds were attentively chanted as
-                    part of my sincere sādhana.
-                  </span>
-                </label>
-
-                <div className="mt-5 flex justify-end gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setLogOpen(false)}
-                    className="btn-brass-ghost min-h-[44px] rounded-xl px-4 text-xs font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={parsedManualRounds < 1 || !pledgeAccepted}
-                    className="btn-pitambara min-h-[44px] rounded-xl px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Offer {parsedManualRounds || 0} Round
-                    {parsedManualRounds === 1 ? "" : "s"}
-                  </button>
-                </div>
-              </motion.form>
-            </div>
-          )}
-        </AnimatePresence>
+        {/* Reusable Self Entry Modal (Rounds OR Total Naam Japa + Date + Persistent Log) */}
+        <SelfEntryModal
+          open={logOpen}
+          onClose={() => setLogOpen(false)}
+          onManualLog={onManualLog}
+          onDataChanged={onLocalDataChanged}
+        />
       </section>
-    </MotionConfig>
   );
 }

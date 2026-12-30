@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, BookOpen, Gauge, Moon, Share2, Sparkles, Sun } from "lucide-react";
+import { Award, BookOpen, Gauge, Moon, Share2, Sparkles, Sun, User } from "lucide-react";
 import { APP_CONFIG } from "@/lib/app-config";
+import { AuthModal, type AuthUserInfo } from "@/components/AuthModal";
 import { DailySummaryModal } from "@/components/DailySummaryModal";
 import { LandingHero, type GlobalStats } from "@/components/LandingHero";
 import { LiveChantRooms } from "@/components/LiveChantRooms";
@@ -58,8 +59,11 @@ export default function HomePage() {
   const [groupEntries, setGroupEntries] = useState<SanghaGroupEntry[]>([]);
   const [period, setPeriod] = useState<LeaderboardPeriod>("daily");
   const [shareOpen, setShareOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
   const [myTodayRounds, setMyTodayRounds] = useState<number | null>(null);
   const [myDisplayName, setMyDisplayName] = useState("");
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // Restore saved theme (Vrindavan Sandhya dark / Sacred Parchment light)
   useEffect(() => {
@@ -74,6 +78,22 @@ export default function HomePage() {
     } catch {
       // Ignore storage errors
     }
+  }, []);
+
+  // Listen for Google/Email auth changes and auto-sync local progress on sign-in
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        setRefreshTick((n) => n + 1);
+      }
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   // Sync queued guest records and load initial Supabase data
@@ -103,17 +123,31 @@ export default function HomePage() {
               .eq("id", user.id)
               .maybeSingle(),
           ]);
-          if (active && todayR !== null) setMyTodayRounds(todayR);
-          if (active && profileRes.data?.display_name) {
-            setMyDisplayName(profileRes.data.display_name);
+          const resolvedName =
+            profileRes.data?.display_name ||
+            (typeof user.user_metadata?.full_name === "string"
+              ? user.user_metadata.full_name
+              : user.email?.split("@")[0] ?? "Devotee");
+
+          if (active) {
+            setAuthUser({
+              id: user.id,
+              email: user.email ?? null,
+              displayName: resolvedName,
+            });
+            setMyDisplayName(resolvedName);
+            if (todayR !== null) setMyTodayRounds(todayR);
           }
+        } else if (active) {
+          setAuthUser(null);
+          setMyTodayRounds(null);
         }
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   // Load leaderboard & sangha group rankings whenever selected period changes
   useEffect(() => {
@@ -181,7 +215,23 @@ export default function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              aria-label={authUser ? `Account: ${authUser.displayName}` : "Sign in"}
+              title={authUser ? `Signed in as ${authUser.displayName}` : "Sign in with Google or Email"}
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-temple-divider bg-temple-rosewood/70 px-2.5 text-xs font-medium text-ink-primary hover:border-temple-gold"
+            >
+              {authUser ? (
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-temple-gold/20 font-display text-[11px] font-semibold text-temple-gold">
+                  {authUser.displayName.charAt(0).toUpperCase()}
+                </span>
+              ) : (
+                <User className="h-4 w-4 text-temple-gold" aria-hidden="true" />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setShareOpen(true)}
@@ -255,6 +305,7 @@ export default function HomePage() {
           groupEntries={groupEntries}
           onPeriodChange={setPeriod}
           onManualLog={(payload) => void recordJapaSession(payload)}
+          onLocalDataChanged={(todayRounds) => setMyTodayRounds(todayRounds)}
         />
       </main>
 
@@ -317,6 +368,13 @@ export default function HomePage() {
         gitaProgress={gitaProgress}
         defaultTheme={theme}
         defaultName={myDisplayName}
+      />
+
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        user={authUser}
+        onAuthChanged={() => setRefreshTick((n) => n + 1)}
       />
     </div>
   );

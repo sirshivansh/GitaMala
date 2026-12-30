@@ -15,6 +15,7 @@ import {
   Link2,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Share2,
   SlidersHorizontal,
@@ -68,6 +69,8 @@ export interface TulsiMalaStudioProps {
   onPrivateModeChange?: (isPrivate: boolean) => void | Promise<void>;
   /** Optional callback to open the daily summary share card modal */
   onOpenShareCard?: () => void;
+  /** Optional callback to open manual Rounds / Naam Japa self-entry modal */
+  onOpenSelfEntry?: () => void;
 }
 
 interface PersistedPreferences {
@@ -210,6 +213,7 @@ export function TulsiMalaStudio({
   privateMode = false,
   onPrivateModeChange,
   onOpenShareCard,
+  onOpenSelfEntry,
 }: TulsiMalaStudioProps) {
   // Hydration flag so localStorage never causes SSR mismatch
   const [hydrated, setHydrated] = useState(false);
@@ -292,8 +296,8 @@ export function TulsiMalaStudio({
     [beadsPerRound]
   );
 
-  // Effective rounds & estimated round duration
-  const todayTotalRounds = initialTodayRounds + sessionRounds;
+  // Effective rounds & estimated round duration (avoid double-counting initialTodayRounds + sessionRounds)
+  const todayTotalRounds = Math.max(initialTodayRounds, sessionRounds);
   const sankalpaProgressPct = clamp(
     Math.round((todayTotalRounds / Math.max(1, dailySankalpaGoal)) * 100),
     0,
@@ -369,12 +373,8 @@ export function TulsiMalaStudio({
         if (typeof parsed.completedBeads === "number") {
           setCompletedBeads(clamp(parsed.completedBeads, 0, safeBeads - 1));
         }
-        if (
-          typeof parsed.sessionRounds === "number" &&
-          parsed.sessionRounds >= 0
-        ) {
-          setSessionRounds(Math.floor(parsed.sessionRounds));
-        }
+        // Reset sessionRounds each new session so Today reflects the real persistent total
+        setSessionRounds(0);
       } else {
         setAudioSource(defaults.audioSource);
       }
@@ -797,7 +797,7 @@ export function TulsiMalaStudio({
     <MotionConfig reducedMotion="user">
       <section
         aria-label={`${APP_CONFIG.name} Chant Together Mala Studio`}
-        className="relative mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10"
+        className="relative mx-auto w-full max-w-6xl px-3 pb-8 pt-2 sm:px-6 sm:py-6"
       >
         {/* Hidden pitch-preserved audio elements */}
         <audio
@@ -823,44 +823,42 @@ export function TulsiMalaStudio({
           preload="none"
         />
 
-        {/* Studio Top Header Strip */}
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-body text-xs font-medium uppercase tracking-[0.2em] text-temple-gold">
-              {roomName
-                ? `Practice Pace · ${roomName}`
-                : "Japa Studio"}
+        {/* Compact Studio Header Strip — keeps Tulsi Mala immediately in focus */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+          <div className="min-w-0">
+            <p className="font-body text-[10px] font-medium uppercase tracking-[0.18em] text-temple-gold sm:text-xs">
+              {roomName ? `Practice Pace · ${roomName}` : "Japa Studio"}
             </p>
-            <h1 className="mt-1 font-display text-2xl font-semibold tracking-[0.04em] text-ink-primary sm:text-3xl">
+            <h1 className="font-display text-lg font-semibold tracking-[0.03em] text-ink-primary sm:text-2xl">
               Sacred Tulsi Mala
             </h1>
           </div>
 
-          {/* Daily Sankalpa Pill */}
-          <div className="surface-plaque flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 sm:justify-start sm:gap-4 sm:px-4">
+          {/* Compact Daily Sankalpa Pill */}
+          <div className="surface-plaque flex items-center gap-2.5 rounded-xl px-3 py-1.5 sm:gap-3.5 sm:px-4 sm:py-2">
             <div>
-              <span className="block text-[11px] uppercase tracking-[0.14em] text-ink-muted">
-                Daily Saṅkalpa
+              <span className="block text-[9px] uppercase tracking-[0.14em] text-ink-muted sm:text-[10px]">
+                Today
               </span>
-              <span className="tabular-counter text-sm font-semibold text-ink-primary">
-                {todayTotalRounds}{" "}
+              <span className="tabular-counter text-xs font-semibold text-ink-primary sm:text-sm">
+                {todayTotalRounds}
                 <span className="font-normal text-ink-muted">
-                  / {dailySankalpaGoal} rounds
+                  /{dailySankalpaGoal}
                 </span>
               </span>
             </div>
-            <div className="h-7 w-px bg-temple-divider" aria-hidden="true" />
+            <div className="h-6 w-px bg-temple-divider" aria-hidden="true" />
             <div>
-              <span className="block text-[11px] uppercase tracking-[0.14em] text-ink-muted">
-                This Session
+              <span className="block text-[9px] uppercase tracking-[0.14em] text-ink-muted sm:text-[10px]">
+                Time
               </span>
-              <span className="tabular-counter flex items-center gap-1.5 text-sm font-semibold text-temple-gold">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="tabular-counter flex items-center gap-1 text-xs font-semibold text-temple-gold sm:text-sm">
+                <Clock className="h-3 w-3" aria-hidden="true" />
                 {formatDuration(sessionElapsedSeconds)}
               </span>
             </div>
             <div
-              className="hidden h-2 w-20 overflow-hidden rounded-full bg-temple-divider/60 sm:block"
+              className="hidden h-2 w-16 overflow-hidden rounded-full bg-temple-divider/60 sm:block"
               aria-hidden="true"
             >
               <div
@@ -874,77 +872,70 @@ export function TulsiMalaStudio({
                 onClick={onOpenShareCard}
                 aria-label="Share daily progress card"
                 title="Share today's summary card"
-                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-temple-divider bg-temple-walnut/50 text-temple-gold transition-colors hover:border-temple-gold hover:bg-temple-elevated"
+                className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-temple-divider bg-temple-walnut/50 text-temple-gold transition-colors hover:border-temple-gold hover:bg-temple-elevated"
               >
-                <Share2 className="h-4 w-4" aria-hidden="true" />
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Synchronized Hare Kṛṣṇa Mahā-mantra Banner */}
-        <div className="surface-plaque relative mb-6 overflow-hidden rounded-2xl border-temple-brass/60 px-4 py-5 text-center sm:px-8">
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-temple-gold/70 to-transparent"
-            aria-hidden="true"
-          />
+        {/* Main Studio Grid — Mala & Mantra sit immediately at top center */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+          {/* LEFT: Synchronized Mantra + Circular Interactive Tulsi Mala Ring */}
+          <div className="surface-plaque relative flex flex-col items-center overflow-hidden rounded-3xl px-3 py-4 sm:px-6 sm:py-6 lg:col-span-7">
+            {/* Compact Mahā-mantra Banner nestled right above the Mala */}
+            <div className="relative z-10 mb-2 w-full space-y-1 text-center sm:mb-3">
+              {MAHA_MANTRA_LINES.map((line) => (
+                <div key={line.lineIndex} className="space-y-0.5">
+                  {(scriptMode === "both" || scriptMode === "devanagari") && (
+                    <p className="font-sanskrit text-[15px] leading-snug tracking-wide text-ink-primary sm:text-xl">
+                      {line.words.map((word) => {
+                        const isLit = activeWordIndex === word.index;
+                        return (
+                          <span
+                            key={`dev-${word.index}`}
+                            className={`inline-block rounded px-0.5 transition-all duration-bead ease-meditative sm:px-1 ${
+                              isLit
+                                ? "scale-[1.05] bg-temple-gold/[0.18] text-temple-tulsiActive shadow-lamp-glow"
+                                : activeWordIndex !== null
+                                ? "text-ink-secondary/75"
+                                : "text-ink-primary"
+                            }`}
+                          >
+                            {word.devanagari}
+                          </span>
+                        );
+                      })}
+                      <span className="ml-0.5 text-temple-gold/80">
+                        {line.danda}
+                      </span>
+                    </p>
+                  )}
 
-          <div className="space-y-2.5">
-            {MAHA_MANTRA_LINES.map((line) => (
-              <div key={line.lineIndex} className="space-y-1">
-                {(scriptMode === "both" || scriptMode === "devanagari") && (
-                  <p className="font-sanskrit text-xl leading-relaxed tracking-wide text-ink-primary sm:text-2xl">
-                    {line.words.map((word) => {
-                      const isLit = activeWordIndex === word.index;
-                      return (
-                        <span
-                          key={`dev-${word.index}`}
-                          className={`inline-block rounded-md px-1 transition-all duration-bead ease-meditative ${
-                            isLit
-                              ? "scale-[1.06] bg-temple-gold/[0.18] text-temple-tulsiActive shadow-lamp-glow"
-                              : activeWordIndex !== null
-                              ? "text-ink-secondary/75"
-                              : "text-ink-primary"
-                          }`}
-                        >
-                          {word.devanagari}
-                        </span>
-                      );
-                    })}
-                    <span className="ml-1 text-temple-gold/80">
-                      {line.danda}
-                    </span>
-                  </p>
-                )}
+                  {(scriptMode === "both" || scriptMode === "iast") && (
+                    <p className="font-iast text-xs tracking-[0.02em] text-ink-secondary sm:text-base">
+                      {line.words.map((word) => {
+                        const isLit = activeWordIndex === word.index;
+                        return (
+                          <span
+                            key={`iast-${word.index}`}
+                            className={`inline-block rounded px-0.5 transition-all duration-bead ease-meditative ${
+                              isLit
+                                ? "font-semibold text-temple-gold"
+                                : "text-ink-secondary/85"
+                            }`}
+                          >
+                            {word.iast}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
 
-                {(scriptMode === "both" || scriptMode === "iast") && (
-                  <p className="font-iast text-base tracking-[0.02em] text-ink-secondary sm:text-lg">
-                    {line.words.map((word) => {
-                      const isLit = activeWordIndex === word.index;
-                      return (
-                        <span
-                          key={`iast-${word.index}`}
-                          className={`inline-block rounded px-1 transition-all duration-bead ease-meditative ${
-                            isLit
-                              ? "font-semibold text-temple-gold"
-                              : "text-ink-secondary/85"
-                          }`}
-                        >
-                          {word.iast}
-                        </span>
-                      );
-                    })}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Main Studio Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          {/* LEFT: Circular Interactive Tulsi Mala Ring */}
-          <div className="surface-plaque relative flex flex-col items-center overflow-hidden rounded-3xl px-4 py-6 sm:px-6 lg:col-span-7">
             {/* Subtle Stippled Golden Halo */}
             <div
               className="halo-stippled animate-halo-spin pointer-events-none absolute left-1/2 top-1/2 h-[390px] w-[390px] -translate-x-1/2 -translate-y-1/2 rounded-full"
@@ -1328,6 +1319,17 @@ export function TulsiMalaStudio({
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 {confirmReset ? "Tap again to reset" : "Reset"}
               </button>
+
+              {onOpenSelfEntry && (
+                <button
+                  type="button"
+                  onClick={onOpenSelfEntry}
+                  className="btn-brass-ghost inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-temple-gold"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Log Rounds / Naam
+                </button>
+              )}
             </div>
 
             {/* Quiet Status & Integrity Notices */}

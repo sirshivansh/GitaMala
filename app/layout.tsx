@@ -8,6 +8,7 @@ import {
 } from "next/font/google";
 import { APP_CONFIG } from "@/lib/app-config";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { StandaloneBackGuard } from "@/components/StandaloneBackGuard";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -108,6 +109,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         {children}
         <PwaInstallPrompt />
+        <StandaloneBackGuard />
       </body>
     </html>
   );

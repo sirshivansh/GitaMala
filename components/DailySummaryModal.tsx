@@ -178,7 +178,10 @@ export function DailySummaryModal({
   const activeSpec =
     SHARE_CARD_FORMATS.find((f) => f.key === format) ?? SHARE_CARD_FORMATS[0];
   const hasTodayActivity = Boolean(
-    summary && (summary.roundsToday > 0 || summary.textsTotalToday > 0)
+    summary &&
+      (summary.roundsToday > 0 ||
+        summary.totalNaamToday > 0 ||
+        summary.textsTotalToday > 0)
   );
   const canExport = hasTodayActivity || Boolean(reflection.trim());
 

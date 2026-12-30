@@ -3,11 +3,26 @@ import type { ChapterNumber } from "@/lib/gita-data";
 
 const DAILY_ROUNDS_KEY = "gitamala:daily-rounds:v1";
 const GITA_LOCAL_KEY = "gitamala:gita-progress:v1";
+export const BEADS_PER_STANDARD_ROUND = 108;
 
-interface LocalDailyRoundBucket {
+export interface DailyChantingEntry {
+  id: string;
+  /** "rounds" when logged as whole rounds, "naam" when entered as total naam japa */
+  kind: "rounds" | "naam";
   rounds: number;
+  naamCount: number;
+  durationSeconds: number;
+  note?: string;
+  source: "live_mala" | "manual";
+  createdAt: string;
+}
+
+export interface LocalDailyRoundBucket {
+  rounds: number;
+  naamCount?: number;
   durationSeconds: number;
   notes: string[];
+  entries?: DailyChantingEntry[];
 }
 
 type LocalDailyRoundsStore = Record<string, LocalDailyRoundBucket>;
@@ -15,10 +30,14 @@ type LocalDailyRoundsStore = Record<string, LocalDailyRoundBucket>;
 export interface DailyProgressSummary {
   /** Local YYYY-MM-DD key */
   dateKey: string;
-  /** Formatted human date, e.g. "December 29, 2026" */
+  /** Formatted human date, e.g. "Monday, December 29, 2026" */
   formattedDate: string;
-  /** Total japa rounds completed today (live + manual offline) */
+  /** Whole japa rounds completed today (live + manual rounds + whole rounds from naam) */
   roundsToday: number;
+  /** Total exact naam japa count today (rounds * 108 + extra manual naam counts) */
+  totalNaamToday: number;
+  /** Remaining partial beads beyond whole rounds (0–107) */
+  extraBeadsToday: number;
   /** Total timed chanting seconds today (only from live mala rounds) */
   chantingSecondsToday: number;
   /** Total Gītā texts touched today (read + studied + memorized) */
@@ -65,6 +84,13 @@ export function formatChantingDuration(totalSeconds: number): string {
   return `${mins}m`;
 }
 
+function makeEntryId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `entry-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+}
+
 function readDailyStore(): LocalDailyRoundsStore {
   if (typeof window === "undefined") return {};
   try {
@@ -82,54 +108,168 @@ function readDailyStore(): LocalDailyRoundsStore {
 function writeDailyStore(store: LocalDailyRoundsStore): void {
   if (typeof window === "undefined") return;
   try {
-    // Keep only the most recent 60 days to stay compact in localStorage
-    const keys = Object.keys(store).sort().slice(-60);
-    const trimmed: LocalDailyRoundsStore = {};
-    for (const k of keys) trimmed[k] = store[k];
-    window.localStorage.setItem(DAILY_ROUNDS_KEY, JSON.stringify(trimmed));
+    // Persistent — never auto-truncate user history!
+    window.localStorage.setItem(DAILY_ROUNDS_KEY, JSON.stringify(store));
   } catch {
     // Ignore storage quota or private mode issues
   }
 }
 
+function recomputeBucket(entries: DailyChantingEntry[]): LocalDailyRoundBucket {
+  let totalNaam = 0;
+  let totalDuration = 0;
+  const notes: string[] = [];
+
+  for (const entry of entries) {
+    totalNaam += Math.max(0, Math.floor(entry.naamCount));
+    totalDuration += Math.max(0, Math.round(entry.durationSeconds));
+    const clean = entry.note?.trim();
+    if (clean && !notes.includes(clean)) notes.push(clean);
+  }
+
+  return {
+    rounds: Math.floor(totalNaam / BEADS_PER_STANDARD_ROUND),
+    naamCount: totalNaam,
+    durationSeconds: totalDuration,
+    notes: notes.slice(-10),
+    entries,
+  };
+}
+
 /**
- * Records completed rounds locally under today's local date key so the
- * daily share card works accurately even in offline/guest mode.
+ * Normalizes legacy buckets that didn't store `entries` or `naamCount`.
+ */
+function getBucketEntries(bucket: LocalDailyRoundBucket | undefined, dateKey: string): DailyChantingEntry[] {
+  if (!bucket) return [];
+  if (Array.isArray(bucket.entries)) return bucket.entries;
+
+  const fallbackNaam =
+    typeof bucket.naamCount === "number"
+      ? bucket.naamCount
+      : (bucket.rounds ?? 0) * BEADS_PER_STANDARD_ROUND;
+  if (fallbackNaam <= 0) return [];
+
+  return [
+    {
+      id: `legacy-${dateKey}`,
+      kind: "rounds",
+      rounds: bucket.rounds ?? Math.floor(fallbackNaam / BEADS_PER_STANDARD_ROUND),
+      naamCount: fallbackNaam,
+      durationSeconds: bucket.durationSeconds ?? 0,
+      note: bucket.notes?.[bucket.notes.length - 1],
+      source: "manual",
+      createdAt: new Date().toISOString(),
+    },
+  ];
+}
+
+/**
+ * Records completed rounds locally under the specified date key (defaults to today)
+ * so every live round and manual entry stays persisted permanently.
  */
 export function recordLocalDailyRound(
   rounds: number,
   durationSeconds = 0,
-  note?: string | null
-): void {
-  if (typeof window === "undefined" || rounds <= 0) return;
-  const key = getLocalDateKey();
+  note?: string | null,
+  dateKey: string = getLocalDateKey(),
+  source: "live_mala" | "manual" = "live_mala"
+): DailyChantingEntry | null {
+  if (typeof window === "undefined" || rounds <= 0) return null;
+  const wholeRounds = Math.floor(rounds);
+  if (wholeRounds <= 0) return null;
+
   const store = readDailyStore();
-  const existing = store[key] ?? {
-    rounds: 0,
+  const entries = [...getBucketEntries(store[dateKey], dateKey)];
+  const cleanNote = note?.trim() || undefined;
+
+  const entry: DailyChantingEntry = {
+    id: makeEntryId(),
+    kind: "rounds",
+    rounds: wholeRounds,
+    naamCount: wholeRounds * BEADS_PER_STANDARD_ROUND,
+    durationSeconds: Math.max(0, Math.round(durationSeconds)),
+    note: cleanNote,
+    source,
+    createdAt: new Date().toISOString(),
+  };
+
+  entries.push(entry);
+  store[dateKey] = recomputeBucket(entries);
+  writeDailyStore(store);
+  return entry;
+}
+
+/**
+ * Records exact total naam japa count (e.g. 54, 108, 500, 1728) for any date key.
+ */
+export function recordLocalNaamJapa(
+  naamCount: number,
+  note?: string | null,
+  dateKey: string = getLocalDateKey()
+): DailyChantingEntry | null {
+  if (typeof window === "undefined" || naamCount <= 0) return null;
+  const safeNaam = Math.floor(naamCount);
+  if (safeNaam <= 0) return null;
+
+  const store = readDailyStore();
+  const entries = [...getBucketEntries(store[dateKey], dateKey)];
+  const cleanNote = note?.trim() || undefined;
+
+  const entry: DailyChantingEntry = {
+    id: makeEntryId(),
+    kind: "naam",
+    rounds: Math.floor(safeNaam / BEADS_PER_STANDARD_ROUND),
+    naamCount: safeNaam,
     durationSeconds: 0,
-    notes: [],
+    note: cleanNote,
+    source: "manual",
+    createdAt: new Date().toISOString(),
   };
 
-  const nextNotes = [...existing.notes];
-  const cleanNote = note?.trim();
-  if (cleanNote && !nextNotes.includes(cleanNote)) {
-    nextNotes.push(cleanNote);
+  entries.push(entry);
+  store[dateKey] = recomputeBucket(entries);
+  writeDailyStore(store);
+  return entry;
+}
+
+/**
+ * Deletes a single mistaken entry for the given date key and recomputes totals.
+ */
+export function removeLocalDailyEntry(dateKey: string, entryId: string): void {
+  if (typeof window === "undefined") return;
+  const store = readDailyStore();
+  const entries = getBucketEntries(store[dateKey], dateKey).filter(
+    (e) => e.id !== entryId
+  );
+  if (entries.length === 0) {
+    delete store[dateKey];
+  } else {
+    store[dateKey] = recomputeBucket(entries);
   }
-
-  store[key] = {
-    rounds: existing.rounds + Math.floor(rounds),
-    durationSeconds:
-      existing.durationSeconds + Math.max(0, Math.round(durationSeconds)),
-    notes: nextNotes.slice(-5),
-  };
-
   writeDailyStore(store);
 }
 
-export function getLocalTodayBucket(): LocalDailyRoundBucket {
-  const key = getLocalDateKey();
+export function getLocalBucketForDate(dateKey: string): {
+  rounds: number;
+  naamCount: number;
+  durationSeconds: number;
+  notes: string[];
+  entries: DailyChantingEntry[];
+} {
   const store = readDailyStore();
-  return store[key] ?? { rounds: 0, durationSeconds: 0, notes: [] };
+  const entries = getBucketEntries(store[dateKey], dateKey);
+  const bucket = recomputeBucket(entries);
+  return {
+    rounds: bucket.rounds,
+    naamCount: bucket.naamCount ?? 0,
+    durationSeconds: bucket.durationSeconds,
+    notes: bucket.notes,
+    entries,
+  };
+}
+
+export function getLocalTodayBucket() {
+  return getLocalBucketForDate(getLocalDateKey());
 }
 
 function readLocalGitaProgress(): VerseProgressMap {
@@ -147,7 +287,7 @@ function readLocalGitaProgress(): VerseProgressMap {
 }
 
 /**
- * Compiles a strictly real summary of today's activity using localStorage
+ * Compiles a strictly real summary of today's activity using persistent localStorage
  * and optional Supabase-fetched overrides. Zero fabricated fallback values.
  */
 export function buildTodaySummary(options?: {
@@ -157,13 +297,21 @@ export function buildTodaySummary(options?: {
 }): DailyProgressSummary {
   const now = new Date();
   const dateKey = getLocalDateKey(now);
-  const localBucket = getLocalTodayBucket();
+  const localBucket = getLocalBucketForDate(dateKey);
 
-  const roundsToday = Math.max(
-    localBucket.rounds,
+  const serverOrExtraRounds = Math.max(
     options?.serverTodayRounds ?? 0,
     options?.extraSessionRounds ?? 0
   );
+  const roundsToday = Math.max(localBucket.rounds, serverOrExtraRounds);
+  const totalNaamToday = Math.max(
+    localBucket.naamCount,
+    serverOrExtraRounds * BEADS_PER_STANDARD_ROUND
+  );
+  const extraBeadsToday =
+    totalNaamToday > roundsToday * BEADS_PER_STANDARD_ROUND
+      ? totalNaamToday - roundsToday * BEADS_PER_STANDARD_ROUND
+      : 0;
 
   const gitaMap = options?.gitaProgress ?? readLocalGitaProgress();
 
@@ -203,6 +351,8 @@ export function buildTodaySummary(options?: {
     dateKey,
     formattedDate: formatReadableDate(now),
     roundsToday,
+    totalNaamToday,
+    extraBeadsToday,
     chantingSecondsToday: localBucket.durationSeconds,
     textsTotalToday,
     readCountToday,

@@ -507,6 +507,8 @@ export function renderDailySummaryCard(
 
   // 3. Real Activity Metric Cards
   const hasRounds = summary.roundsToday > 0;
+  const hasNaamOnly = !hasRounds && summary.totalNaamToday > 0;
+  const hasChanting = hasRounds || hasNaamOnly;
   const hasTexts = summary.textsTotalToday > 0;
   const cleanReflection = options.reflection?.trim() ?? "";
 
@@ -514,8 +516,8 @@ export function renderDailySummaryCard(
   const cardHeight = isStory ? 380 : isSquare ? 280 : 320;
   const cardGap = 32;
 
-  if (hasRounds || hasTexts) {
-    const dualMode = hasRounds && hasTexts;
+  if (hasChanting || hasTexts) {
+    const dualMode = hasChanting && hasTexts;
     const cardW = dualMode ? (contentWidth - cardGap) / 2 : Math.min(contentWidth, 680);
     const startX = dualMode ? cx - contentWidth / 2 : cx - cardW / 2;
 
@@ -578,8 +580,16 @@ export function renderDailySummaryCard(
     };
 
     const durationText = formatChantingDuration(summary.chantingSecondsToday);
+    const formattedNaam = new Intl.NumberFormat("en-US").format(summary.totalNaamToday);
 
     if (hasRounds) {
+      const roundSub2 =
+        summary.extraBeadsToday > 0
+          ? `+ ${summary.extraBeadsToday} beads (${formattedNaam} naam)`
+          : durationText
+          ? `${durationText} · ${formattedNaam} naam`
+          : `${formattedNaam} naam japa`;
+
       drawMetricCard(
         startX,
         cardsTopY,
@@ -589,7 +599,20 @@ export function renderDailySummaryCard(
         String(summary.roundsToday),
         palette.gold,
         summary.roundsToday === 1 ? "round chanted" : "rounds chanted",
-        durationText ? `${durationText} attentive chanting` : "on sacred Tulsi beads",
+        roundSub2,
+        true
+      );
+    } else if (hasNaamOnly) {
+      drawMetricCard(
+        startX,
+        cardsTopY,
+        cardW,
+        cardHeight,
+        "Naam Japa",
+        formattedNaam,
+        palette.gold,
+        "names chanted today",
+        "on sacred Tulsi beads",
         true
       );
     }
@@ -637,7 +660,7 @@ export function renderDailySummaryCard(
 
   let cursorY =
     cardsTopY +
-    (hasRounds || hasTexts ? cardHeight : isSquare ? 210 : 250) +
+    (hasChanting || hasTexts ? cardHeight : isSquare ? 210 : 250) +
     (isStory ? 74 : 44);
 
   // Sample verse chips if texts were read today

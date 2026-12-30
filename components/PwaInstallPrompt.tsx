@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Download, PlusSquare, Share, X } from "lucide-react";
 import { APP_CONFIG } from "@/lib/app-config";
@@ -13,6 +13,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = "gitamala:pwa-install-dismissed-at";
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const AUTO_HIDE_MS = 7000; // Gently auto-dismiss after 7 seconds
 const MEDITATIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function isAlreadyInstalled(): boolean {
@@ -52,6 +53,16 @@ export function PwaInstallPrompt() {
   const [showAndroidBanner, setShowAndroidBanner] = useState(false);
   const [showIosBanner, setShowIosBanner] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const autoHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const visible = showAndroidBanner || showIosBanner;
+
+  const clearAutoHide = () => {
+    if (autoHideTimerRef.current) {
+      clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
+    }
+  };
 
   // Register lightweight service worker so mobile browsers enable native install prompts
   useEffect(() => {
@@ -79,6 +90,7 @@ export function PwaInstallPrompt() {
     };
 
     const handleAppInstalled = () => {
+      clearAutoHide();
       setShowAndroidBanner(false);
       setShowIosBanner(false);
       setDeferredPrompt(null);
@@ -97,17 +109,35 @@ export function PwaInstallPrompt() {
         if (!isAlreadyInstalled() && !wasRecentlyDismissed()) {
           setShowIosBanner(true);
         }
-      }, 2800);
+      }, 2200);
     }
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleAppInstalled);
       if (iosTimer) clearTimeout(iosTimer);
+      clearAutoHide();
     };
   }, []);
 
+  // Auto-hide popup calmly after a few seconds so it never stays stuck on screen
+  useEffect(() => {
+    if (!visible) {
+      clearAutoHide();
+      return;
+    }
+
+    clearAutoHide();
+    autoHideTimerRef.current = setTimeout(() => {
+      setShowAndroidBanner(false);
+      setShowIosBanner(false);
+    }, AUTO_HIDE_MS);
+
+    return clearAutoHide;
+  }, [visible]);
+
   const dismiss = () => {
+    clearAutoHide();
     setShowAndroidBanner(false);
     setShowIosBanner(false);
     try {
@@ -118,6 +148,7 @@ export function PwaInstallPrompt() {
   };
 
   const handleInstallClick = async () => {
+    clearAutoHide();
     if (!deferredPrompt) return;
     setInstalling(true);
     try {
@@ -134,8 +165,6 @@ export function PwaInstallPrompt() {
     }
   };
 
-  const visible = showAndroidBanner || showIosBanner;
-
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
@@ -145,11 +174,12 @@ export function PwaInstallPrompt() {
             aria-label={`Install ${APP_CONFIG.name} app`}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
+            exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.28, ease: MEDITATIVE_EASE }}
+            onPointerDown={clearAutoHide}
             className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md md:bottom-5 md:left-auto md:right-5"
           >
-            <div className="surface-plaque rounded-2xl border-temple-brass/75 p-4 shadow-2xl">
+            <div className="surface-plaque relative overflow-hidden rounded-2xl border-temple-brass/75 p-4 shadow-2xl">
               <div className="flex items-start gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -168,8 +198,7 @@ export function PwaInstallPrompt() {
                         Install {APP_CONFIG.name}
                       </p>
                       <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
-                        Add to your home screen for full-screen daily japa &amp;
-                        Gītā study — works offline too.
+                        Full-screen daily japa &amp; Gītā study — works offline.
                       </p>
                     </div>
                     <button
@@ -216,6 +245,16 @@ export function PwaInstallPrompt() {
                   )}
                 </div>
               </div>
+
+              {/* Subtle golden auto-dismiss bar */}
+              <motion.div
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: AUTO_HIDE_MS / 1000, ease: "linear" }}
+                style={{ transformOrigin: "left center" }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-temple-gold/70"
+                aria-hidden="true"
+              />
             </div>
           </motion.aside>
         )}
