@@ -5,12 +5,14 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   AlertCircle,
   Calendar,
+  Globe,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import {
   BEADS_PER_STANDARD_ROUND,
+  attachRemoteIdToLocalEntry,
   getLocalBucketForDate,
   getLocalDateKey,
   recordLocalDailyRound,
@@ -18,6 +20,7 @@ import {
   removeLocalDailyEntry,
   type DailyChantingEntry,
 } from "@/lib/daily-summary";
+import { deleteJapaSession } from "@/lib/sync-service";
 import type { ManualLogPayload } from "@/components/SanghaLeaderboard";
 
 const SOFT_DAILY_MANUAL_WARN_THRESHOLD = 32;
@@ -26,8 +29,12 @@ const MEDITATIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export interface SelfEntryModalProps {
   open: boolean;
   onClose: () => void;
-  /** Optional Supabase sync callback when whole rounds are saved */
-  onManualLog?: (payload: ManualLogPayload) => void | Promise<void>;
+  /** Optional initial YYYY-MM-DD date (defaults to today) */
+  initialDate?: string;
+  /** Optional Supabase sync callback; may return created remote session ID */
+  onManualLog?: (
+    payload: ManualLogPayload
+  ) => void | string | null | Promise<void | string | null | { remoteId?: string | null }>;
   /** Fires whenever local saved totals change (add or remove) */
   onDataChanged?: (todayRounds: number, todayNaam: number) => void;
 }
@@ -49,6 +56,7 @@ function formatBreakdown(totalNaam: number): string {
 export function SelfEntryModal({
   open,
   onClose,
+  initialDate,
   onManualLog,
   onDataChanged,
 }: SelfEntryModalProps) {
@@ -57,6 +65,7 @@ export function SelfEntryModal({
   const [roundsInput, setRoundsInput] = useState<string>("4");
   const [naamInput, setNaamInput] = useState<string>("108");
   const [note, setNote] = useState<string>("");
+  const [noteIsPublic, setNoteIsPublic] = useState<boolean>(false);
   const [pledgeAccepted, setPledgeAccepted] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [savedEntries, setSavedEntries] = useState<DailyChantingEntry[]>([]);
@@ -70,10 +79,11 @@ export function SelfEntryModal({
 
   useEffect(() => {
     if (!open) return;
-    const today = getLocalDateKey();
-    setSelectedDate(today);
+    const startKey = initialDate || getLocalDateKey();
+    setSelectedDate(startKey);
+    setNoteIsPublic(false);
     setFeedback(null);
-    refreshDateBucket(today);
+    refreshDateBucket(startKey);
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -85,7 +95,7 @@ export function SelfEntryModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open, initialDate, onClose]);
 
   useEffect(() => {
     if (open) refreshDateBucket(selectedDate);
@@ -114,30 +124,54 @@ export function SelfEntryModal({
 
     const cleanNote = note.trim() || null;
 
-    if (mode === "rounds") {
-      recordLocalDailyRound(parsedRounds, 0, cleanNote, selectedDate, "manual");
-    } else {
-      recordLocalNaamJapa(parsedNaam, cleanNote, selectedDate);
-    }
+    const createdLocal =
+      mode === "rounds"
+        ? recordLocalDailyRound(
+            parsedRounds,
+            0,
+            cleanNote,
+            selectedDate,
+            "manual",
+            noteIsPublic
+          )
+        : recordLocalNaamJapa(
+            parsedNaam,
+            cleanNote,
+            selectedDate,
+            noteIsPublic
+          );
 
-    if (activeWholeRounds >= 1 && onManualLog) {
+    if (activeNaamTotal >= 1 && onManualLog) {
       const payload: ManualLogPayload = {
         mode: "quick_manual",
         is_manual_log: true,
         rounds_chanted: activeWholeRounds,
+        naam_count: activeNaamTotal,
+        local_date: selectedDate,
         beads_per_round: BEADS_PER_STANDARD_ROUND,
         note: cleanNote,
+        note_is_public: Boolean(cleanNote && noteIsPublic),
         integrity_flag: exceedsSoftThreshold,
         integrity_reason: exceedsSoftThreshold
           ? `manual_bulk_log_above_${SOFT_DAILY_MANUAL_WARN_THRESHOLD}`
           : null,
       };
-      await onManualLog(payload);
+      const result = await onManualLog(payload);
+      const remoteId =
+        typeof result === "string"
+          ? result
+          : result && typeof result === "object" && "remoteId" in result
+          ? result.remoteId ?? null
+          : null;
+      if (remoteId && createdLocal) {
+        attachRemoteIdToLocalEntry(selectedDate, createdLocal.id, remoteId);
+      }
     }
 
     refreshDateBucket(selectedDate);
     notifyParent();
     setNote("");
+    setNoteIsPublic(false);
     setPledgeAccepted(false);
     setFeedback(
       mode === "rounds"
@@ -146,11 +180,15 @@ export function SelfEntryModal({
     );
   };
 
-  const handleDeleteEntry = (entryId: string) => {
-    removeLocalDailyEntry(selectedDate, entryId);
+  const handleDeleteEntry = async (entryId: string) => {
+    const removed = removeLocalDailyEntry(selectedDate, entryId);
     refreshDateBucket(selectedDate);
     notifyParent();
-    setFeedback("Entry removed.");
+    if (removed?.remoteId) {
+      await deleteJapaSession(removed.remoteId);
+      notifyParent();
+    }
+    setFeedback("Entry removed and totals recalculated.");
   };
 
   const todayKey = getLocalDateKey();
@@ -337,20 +375,34 @@ export function SelfEntryModal({
                   </p>
                 )}
 
-                {/* Optional Note */}
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-ink-secondary">
-                    Optional note (e.g. morning walk, Ekādaśī)
-                  </span>
-                  <input
-                    type="text"
-                    maxLength={140}
-                    placeholder="Chanted attentively…"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
-                  />
-                </label>
+                {/* Optional Note + Public Visibility Toggle (private by default) */}
+                <div className="space-y-2">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-ink-secondary">
+                      Optional note (e.g. morning walk, Ekādaśī)
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={140}
+                      placeholder="Chanted attentively…"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-base text-ink-primary placeholder:text-ink-muted/60 focus:border-temple-gold focus:outline-none sm:text-sm"
+                    />
+                  </label>
+                  {note.trim().length > 0 && (
+                    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-ink-secondary">
+                      <input
+                        type="checkbox"
+                        checked={noteIsPublic}
+                        onChange={(e) => setNoteIsPublic(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-temple-emerald"
+                      />
+                      <Globe className="h-3.5 w-3.5 text-temple-emerald" aria-hidden="true" />
+                      Allow this note on my public day share link
+                    </label>
+                  )}
+                </div>
 
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-temple-divider/80 bg-temple-walnut/40 p-3 text-xs text-ink-secondary">
                   <input

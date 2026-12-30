@@ -56,8 +56,11 @@ export interface CompletedRoundPayload {
 }
 
 export interface TulsiMalaStudioProps {
-  /** Optional persistence callback (connects to Supabase or localStorage) */
-  onRoundComplete?: (payload: CompletedRoundPayload) => void | Promise<void>;
+  /** Optional persistence callback (receives localEntryId for linking synced remoteId) */
+  onRoundComplete?: (
+    payload: CompletedRoundPayload,
+    localEntryId?: string
+  ) => void | Promise<void>;
   /** Initial daily sankalpa target for the compact progress pill */
   dailySankalpaGoal?: number;
   /** Rounds already logged today before this studio session */
@@ -573,23 +576,26 @@ export function TulsiMalaStudio({
           "Sumeru bead reached — 1 round offered. Turn back to continue."
         );
 
-        recordLocalDailyRound(1, elapsedSec);
+        const created = recordLocalDailyRound(1, elapsedSec);
 
         if (onRoundComplete) {
-          void onRoundComplete({
-            mode: "live_mala",
-            rounds_chanted: 1,
-            beads_per_round: beadsPerRound,
-            started_at: new Date(startedMs).toISOString(),
-            ended_at: new Date(endedMs).toISOString(),
-            duration_seconds: elapsedSec,
-            integrity_flag: flagged,
-            integrity_reason: flagged
-              ? `pace_below_threshold_${elapsedSec}s_min_${scaledMinRoundSeconds}s`
-              : null,
-            used_auto_pace: origin === "auto_pace",
-            playback_speed: playbackSpeed,
-          });
+          void onRoundComplete(
+            {
+              mode: "live_mala",
+              rounds_chanted: 1,
+              beads_per_round: beadsPerRound,
+              started_at: new Date(startedMs).toISOString(),
+              ended_at: new Date(endedMs).toISOString(),
+              duration_seconds: elapsedSec,
+              integrity_flag: flagged,
+              integrity_reason: flagged
+                ? `pace_below_threshold_${elapsedSec}s_min_${scaledMinRoundSeconds}s`
+                : null,
+              used_auto_pace: origin === "auto_pace",
+              playback_speed: playbackSpeed,
+            },
+            created?.id
+          );
         }
         return;
       }

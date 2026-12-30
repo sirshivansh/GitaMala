@@ -8,6 +8,8 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
+  Link2,
   Moon,
   Share2,
   Sparkles,
@@ -48,6 +50,12 @@ export interface DailySummaryModalProps {
   defaultTheme?: ShareCardTheme;
   /** Optional default display name (from profile if signed in) */
   defaultName?: string;
+  /** Optional initial YYYY-MM-DD date when opened from the Sādhana Calendar */
+  initialDate?: string;
+  /** Public URL handle for generating shareable /share/[handle]/[date] links */
+  publicHandle?: string | null;
+  /** True when profile allows public day links (!privateMode && publicCalendarEnabled) */
+  canSharePublicLink?: boolean;
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -64,6 +72,9 @@ export function DailySummaryModal({
   extraSessionRounds = 0,
   defaultTheme = "dark",
   defaultName = "",
+  initialDate,
+  publicHandle = null,
+  canSharePublicLink = false,
 }: DailySummaryModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateKey());
@@ -98,7 +109,7 @@ export function DailySummaryModal({
   useEffect(() => {
     if (!open) return;
 
-    const currentToday = getLocalDateKey();
+    const currentToday = initialDate || getLocalDateKey();
     setSelectedDate(currentToday);
     setCardTheme(defaultTheme);
     setSavedDates(getSavedDateKeys(gitaProgress).slice(0, 6));
@@ -130,7 +141,7 @@ export function DailySummaryModal({
           typeof ClipboardItem !== "undefined"
       );
     }
-  }, [open, defaultTheme, defaultName, gitaProgress]);
+  }, [open, initialDate, defaultTheme, defaultName, gitaProgress]);
 
   // Fetch selected past date's rounds from Supabase when signed in
   useEffect(() => {
@@ -582,6 +593,34 @@ export function DailySummaryModal({
                         )}
                         Copy Image
                       </button>
+                    )}
+
+                    {/* Public Read-Only Day Share Link */}
+                    {publicHandle && canSharePublicLink && (
+                      <div className="mt-1 flex items-center gap-1.5 rounded-xl border border-temple-divider bg-temple-walnut/50 p-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/share/${encodeURIComponent(publicHandle)}/${selectedDate}`;
+                            void navigator.clipboard?.writeText(url).then(() => {
+                              flash("Public day link copied.");
+                            });
+                          }}
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-temple-gold hover:bg-temple-elevated"
+                        >
+                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Copy Day Link
+                        </button>
+                        <Link
+                          href={`/share/${encodeURIComponent(publicHandle)}/${selectedDate}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Open public day share page"
+                          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-temple-divider text-ink-secondary hover:border-temple-gold hover:text-temple-gold"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
                     )}
 
                     {feedback && (

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Calendar,
   Flame,
   Globe,
   MapPin,
@@ -13,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { SelfEntryModal } from "@/components/SelfEntryModal";
+import { MemberCalendarModal } from "@/components/MemberCalendarModal";
 
 export type LeaderboardPeriod = "daily" | "weekly" | "monthly" | "all_time";
 
@@ -29,6 +31,8 @@ export interface LeaderboardEntry {
   total_rounds: number;
   current_streak: number;
   personal_devotional_mode: boolean;
+  public_handle?: string | null;
+  public_calendar_enabled?: boolean;
 }
 
 /** Matches RPC: public.get_sangha_group_leaderboard(...) */
@@ -47,8 +51,11 @@ export interface ManualLogPayload {
   mode: "quick_manual";
   is_manual_log: true;
   rounds_chanted: number;
+  naam_count?: number;
+  local_date?: string;
   beads_per_round: number;
   note: string | null;
+  note_is_public?: boolean;
   integrity_flag: boolean;
   integrity_reason: string | null;
 }
@@ -56,7 +63,9 @@ export interface ManualLogPayload {
 export interface SanghaLeaderboardProps {
   entries?: LeaderboardEntry[];
   groupEntries?: SanghaGroupEntry[];
-  onManualLog?: (payload: ManualLogPayload) => void | Promise<void>;
+  onManualLog?: (
+    payload: ManualLogPayload
+  ) => void | Promise<void | string | null | { remoteId?: string | null }>;
   onPeriodChange?: (period: LeaderboardPeriod) => void;
   onLocalDataChanged?: (todayRounds: number, todayNaam: number) => void;
 }
@@ -108,6 +117,11 @@ export function SanghaLeaderboard({
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [logOpen, setLogOpen] = useState<boolean>(false);
+  const [selectedMember, setSelectedMember] = useState<{
+    displayName: string;
+    publicHandle: string;
+    currentStreak: number;
+  } | null>(null);
 
   const hasAnyRecords = entries.length > 0 || groupEntries.length > 0;
 
@@ -358,9 +372,32 @@ export function SanghaLeaderboard({
                           </td>
                           <td className="px-3 py-3.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-medium text-ink-primary">
-                                {row.display_name}
-                              </span>
+                              {row.public_handle &&
+                              !row.personal_devotional_mode &&
+                              row.public_calendar_enabled !== false ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedMember({
+                                      displayName: row.display_name,
+                                      publicHandle: row.public_handle!,
+                                      currentStreak: row.current_streak,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 font-medium text-ink-primary underline-offset-4 hover:text-temple-gold hover:underline"
+                                  title="View public Sādhana calendar"
+                                >
+                                  {row.display_name}
+                                  <Calendar
+                                    className="h-3.5 w-3.5 text-temple-gold/80"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              ) : (
+                                <span className="font-medium text-ink-primary">
+                                  {row.display_name}
+                                </span>
+                              )}
                               {badge && (
                                 <span className="inline-flex items-center gap-1 rounded-full border border-temple-divider bg-temple-walnut/60 px-2 py-0.5 text-[10px] text-ink-secondary">
                                   <span
@@ -500,6 +537,12 @@ export function SanghaLeaderboard({
           onClose={() => setLogOpen(false)}
           onManualLog={onManualLog}
           onDataChanged={onLocalDataChanged}
+        />
+
+        {/* Public Sangha Member Calendar & Streak Preview */}
+        <MemberCalendarModal
+          member={selectedMember}
+          onClose={() => setSelectedMember(null)}
         />
       </section>
   );

@@ -11,7 +11,11 @@ import { AuthModal, type AuthUserInfo } from "@/components/AuthModal";
 import { DailySummaryModal } from "@/components/DailySummaryModal";
 import { SelfEntryModal } from "@/components/SelfEntryModal";
 import { useChantRoomPresence } from "@/hooks/useChantRoomPresence";
-import { getLocalTodayBucket } from "@/lib/daily-summary";
+import {
+  attachRemoteIdToLocalEntry,
+  getLocalDateKey,
+  getLocalTodayBucket,
+} from "@/lib/daily-summary";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   fetchMyTodayRounds,
@@ -133,10 +137,16 @@ function StudioInner() {
     currentRound,
   });
 
-  const handleRoundComplete = async (payload: CompletedRoundPayload) => {
+  const handleRoundComplete = async (
+    payload: CompletedRoundPayload,
+    localEntryId?: string
+  ) => {
     setTodayRounds((r) => r + payload.rounds_chanted);
     setCurrentRound((r) => r + payload.rounds_chanted);
-    await recordJapaSession(payload);
+    const res = await recordJapaSession(payload);
+    if (res.remoteId && localEntryId) {
+      attachRemoteIdToLocalEntry(getLocalDateKey(), localEntryId, res.remoteId);
+    }
   };
 
   const handlePrivateModeChange = async (next: boolean) => {
@@ -232,7 +242,10 @@ function StudioInner() {
       <SelfEntryModal
         open={selfEntryOpen}
         onClose={() => setSelfEntryOpen(false)}
-        onManualLog={(payload) => void recordJapaSession(payload)}
+        onManualLog={async (payload) => {
+          const res = await recordJapaSession(payload);
+          return res.remoteId;
+        }}
         onDataChanged={(rounds) => {
           setTodayRounds(rounds);
           setCurrentRound(rounds + 1);

@@ -2,10 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, BookOpen, Gauge, Moon, Share2, Sparkles, Sun, User } from "lucide-react";
+import { Award, BookOpen, Calendar, Moon, Share2, Sparkles, Sun, User } from "lucide-react";
 import { APP_CONFIG } from "@/lib/app-config";
 import { AuthModal, type AuthUserInfo } from "@/components/AuthModal";
 import { DailySummaryModal } from "@/components/DailySummaryModal";
+import { DayPreviewDrawer } from "@/components/DayPreviewDrawer";
+import { SadhanaCalendar } from "@/components/SadhanaCalendar";
+import { SelfEntryModal } from "@/components/SelfEntryModal";
 import { LandingHero, type GlobalStats } from "@/components/LandingHero";
 import { LiveChantRooms } from "@/components/LiveChantRooms";
 import {
@@ -18,6 +21,7 @@ import {
   type LeaderboardPeriod,
   type SanghaGroupEntry,
 } from "@/components/SanghaLeaderboard";
+import { getLocalAllTimeStats } from "@/lib/daily-summary";
 import {
   bulkUpsertGitaVerses,
   fetchGitaProgress,
@@ -27,6 +31,8 @@ import {
   fetchSanghaGroups,
   recordJapaSession,
   syncGuestDataToSupabase,
+  syncMyProfileTimezone,
+  updatePublicCalendarEnabled,
   upsertGitaVerse,
 } from "@/lib/sync-service";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -59,11 +65,29 @@ export default function HomePage() {
   const [groupEntries, setGroupEntries] = useState<SanghaGroupEntry[]>([]);
   const [period, setPeriod] = useState<LeaderboardPeriod>("daily");
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareDate, setShareDate] = useState<string | undefined>(undefined);
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const [calendarEntryOpen, setCalendarEntryOpen] = useState(false);
+  const [calendarEntryDate, setCalendarEntryDate] = useState<string | undefined>(undefined);
   const [authOpen, setAuthOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
   const [myTodayRounds, setMyTodayRounds] = useState<number | null>(null);
   const [myDisplayName, setMyDisplayName] = useState("");
+  const [publicHandle, setPublicHandle] = useState<string | null>(null);
+  const [publicCalendarEnabled, setPublicCalendarEnabled] = useState(true);
+  const [privateMode, setPrivateMode] = useState(false);
+  const [serverStreaks, setServerStreaks] = useState<{
+    current: number | null;
+    longest: number | null;
+    goal: number;
+  }>({ current: null, longest: null, goal: 16 });
+  const [localStreakCount, setLocalStreakCount] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  // Keep local streak snapshot fresh for DayPreviewDrawer
+  useEffect(() => {
+    setLocalStreakCount(getLocalAllTimeStats().streaks.currentStreak);
+  }, [refreshTick]);
 
   // Restore saved theme (Vrindavan Sandhya dark / Sacred Parchment light)
   useEffect(() => {
@@ -96,7 +120,33 @@ export default function HomePage() {
     };
   }, []);
 
-  // Sync queued guest records and load initial Supabase data
+  // Realtime listener so inserts/deletes in another tab recalculate totals immediately
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !authUser?.id) return;
+
+    const channel = supabase
+      .channel(`japa_changes:${authUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "japa_sessions",
+          filter: `user_id=eq.${authUser.id}`,
+        },
+        () => {
+          setRefreshTick((n) => n + 1);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [authUser?.id]);
+
+  // Sync queued guest records/deletes and load initial Supabase data
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -115,16 +165,38 @@ export default function HomePage() {
           data: { user },
         } = await supabase.auth.getUser();
         if (user && active) {
-          const [todayR, profileRes] = await Promise.all([
+          void syncMyProfileTimezone();
+          const [todayR, fullProfileRes] = await Promise.all([
             fetchMyTodayRounds(user.id),
             supabase
               .from("profiles")
-              .select("display_name")
+              .select(
+                "display_name, personal_devotional_mode, current_streak, longest_streak, daily_sankalpa_goal, public_handle, public_calendar_enabled"
+              )
               .eq("id", user.id)
               .maybeSingle(),
           ]);
+
+          // Graceful fallback if migration 03 columns aren't added yet
+          let profileData: Record<string, unknown> | null = fullProfileRes.data
+            ? (fullProfileRes.data as Record<string, unknown>)
+            : null;
+          if (fullProfileRes.error) {
+            const basicRes = await supabase
+              .from("profiles")
+              .select(
+                "display_name, personal_devotional_mode, current_streak, longest_streak, daily_sankalpa_goal"
+              )
+              .eq("id", user.id)
+              .maybeSingle();
+            profileData = basicRes.data
+              ? (basicRes.data as Record<string, unknown>)
+              : null;
+          }
+
           const resolvedName =
-            profileRes.data?.display_name ||
+            (typeof profileData?.display_name === "string" &&
+              profileData.display_name) ||
             (typeof user.user_metadata?.full_name === "string"
               ? user.user_metadata.full_name
               : user.email?.split("@")[0] ?? "Devotee");
@@ -137,10 +209,38 @@ export default function HomePage() {
             });
             setMyDisplayName(resolvedName);
             if (todayR !== null) setMyTodayRounds(todayR);
+            setPrivateMode(Boolean(profileData?.personal_devotional_mode));
+            setPublicHandle(
+              typeof profileData?.public_handle === "string"
+                ? profileData.public_handle
+                : null
+            );
+            setPublicCalendarEnabled(
+              typeof profileData?.public_calendar_enabled === "boolean"
+                ? profileData.public_calendar_enabled
+                : true
+            );
+            setServerStreaks({
+              current:
+                typeof profileData?.current_streak === "number"
+                  ? profileData.current_streak
+                  : null,
+              longest:
+                typeof profileData?.longest_streak === "number"
+                  ? profileData.longest_streak
+                  : null,
+              goal:
+                typeof profileData?.daily_sankalpa_goal === "number" &&
+                profileData.daily_sankalpa_goal > 0
+                  ? profileData.daily_sankalpa_goal
+                  : 16,
+            });
           }
         } else if (active) {
           setAuthUser(null);
           setMyTodayRounds(null);
+          setPublicHandle(null);
+          setServerStreaks({ current: null, longest: null, goal: 16 });
         }
       }
     })();
@@ -149,7 +249,7 @@ export default function HomePage() {
     };
   }, [refreshTick]);
 
-  // Load leaderboard & sangha group rankings whenever selected period changes
+  // Load leaderboard & sangha group rankings whenever period or totals change
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -164,7 +264,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [period]);
+  }, [period, refreshTick]);
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -208,6 +308,12 @@ export default function HomePage() {
               Gītā Tracker
             </a>
             <a
+              href="#sadhana-calendar"
+              className="whitespace-nowrap transition-colors hover:text-temple-gold"
+            >
+              Calendar
+            </a>
+            <a
               href="#sangha-board"
               className="whitespace-nowrap transition-colors hover:text-temple-gold"
             >
@@ -234,7 +340,10 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() => setShareOpen(true)}
+              onClick={() => {
+                setShareDate(undefined);
+                setShareOpen(true);
+              }}
               aria-label="Share daily progress card"
               title="Share today's summary card"
               className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-temple-divider bg-temple-rosewood/70 text-temple-gold hover:border-temple-gold"
@@ -300,12 +409,37 @@ export default function HomePage() {
 
         <div className="divider-brass mx-auto max-w-5xl" aria-hidden="true" />
 
+        <SadhanaCalendar
+          userId={authUser?.id ?? null}
+          gitaProgress={gitaProgress}
+          dailySankalpaGoal={serverStreaks.goal}
+          privateMode={privateMode}
+          publicCalendarEnabled={publicCalendarEnabled}
+          onPublicCalendarToggle={(enabled) => {
+            setPublicCalendarEnabled(enabled);
+            void updatePublicCalendarEnabled(enabled);
+          }}
+          serverCurrentStreak={serverStreaks.current}
+          serverLongestStreak={serverStreaks.longest}
+          onSelectDate={(dateKey) => setSelectedDayKey(dateKey)}
+          revision={refreshTick}
+        />
+
+        <div className="divider-brass mx-auto max-w-5xl" aria-hidden="true" />
+
         <SanghaLeaderboard
           entries={boardEntries}
           groupEntries={groupEntries}
           onPeriodChange={setPeriod}
-          onManualLog={(payload) => void recordJapaSession(payload)}
-          onLocalDataChanged={(todayRounds) => setMyTodayRounds(todayRounds)}
+          onManualLog={async (payload) => {
+            const res = await recordJapaSession(payload);
+            setRefreshTick((n) => n + 1);
+            return res.remoteId;
+          }}
+          onLocalDataChanged={(todayRounds) => {
+            setMyTodayRounds(todayRounds);
+            setRefreshTick((n) => n + 1);
+          }}
         />
       </main>
 
@@ -351,11 +485,11 @@ export default function HomePage() {
           Japa
         </Link>
         <a
-          href="#chant-rooms"
+          href="#sadhana-calendar"
           className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] text-ink-secondary active:bg-temple-elevated/60"
         >
-          <Gauge className="h-[18px] w-[18px]" aria-hidden="true" />
-          Rooms
+          <Calendar className="h-[18px] w-[18px]" aria-hidden="true" />
+          Calendar
         </a>
         <a
           href="#gita-tracker"
@@ -372,13 +506,51 @@ export default function HomePage() {
           Sangha
         </a>
       </nav>
+      <DayPreviewDrawer
+        dateKey={selectedDayKey}
+        onClose={() => setSelectedDayKey(null)}
+        gitaProgress={gitaProgress}
+        currentStreak={serverStreaks.current ?? localStreakCount}
+        dailySankalpaGoal={serverStreaks.goal}
+        isSignedIn={Boolean(authUser)}
+        revision={refreshTick}
+        onOpenShareCard={(dk) => {
+          setSelectedDayKey(null);
+          setShareDate(dk);
+          setShareOpen(true);
+        }}
+        onOpenSelfEntry={(dk) => {
+          setCalendarEntryDate(dk);
+          setCalendarEntryOpen(true);
+        }}
+        onDataChanged={() => setRefreshTick((n) => n + 1)}
+      />
+
+      <SelfEntryModal
+        open={calendarEntryOpen}
+        onClose={() => setCalendarEntryOpen(false)}
+        initialDate={calendarEntryDate}
+        onManualLog={async (payload) => {
+          const res = await recordJapaSession(payload);
+          setRefreshTick((n) => n + 1);
+          return res.remoteId;
+        }}
+        onDataChanged={(todayRounds) => {
+          setMyTodayRounds(todayRounds);
+          setRefreshTick((n) => n + 1);
+        }}
+      />
+
       <DailySummaryModal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
+        initialDate={shareDate}
         serverTodayRounds={myTodayRounds}
         gitaProgress={gitaProgress}
         defaultTheme={theme}
         defaultName={myDisplayName}
+        publicHandle={publicHandle}
+        canSharePublicLink={!privateMode && publicCalendarEnabled}
       />
 
       <AuthModal
