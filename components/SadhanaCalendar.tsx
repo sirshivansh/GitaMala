@@ -36,6 +36,8 @@ export interface SadhanaCalendarProps {
   /** Server-recalculated streak overrides when signed in */
   serverCurrentStreak?: number | null;
   serverLongestStreak?: number | null;
+  /** Optional currently selected date key (for crisp active cell state) */
+  selectedDateKey?: string | null;
   /** Fired when user taps any day cell */
   onSelectDate?: (dateKey: string) => void;
   /** Revision counter bumped on insert/delete so calendar refreshes immediately */
@@ -45,7 +47,14 @@ export interface SadhanaCalendarProps {
   readOnlyTitle?: string;
 }
 
-function makeMonthGrid(year: number, monthIndex0: number): Array<string | null> {
+/**
+ * Always returns 42 slots (6 fixed week rows) so toggling between months
+ * produces ZERO vertical layout shift.
+ */
+function makeFixedMonthGrid(
+  year: number,
+  monthIndex0: number
+): Array<string | null> {
   const firstDay = new Date(year, monthIndex0, 1).getDay();
   const daysInMonth = new Date(year, monthIndex0 + 1, 0).getDate();
   const cells: Array<string | null> = [];
@@ -56,7 +65,7 @@ function makeMonthGrid(year: number, monthIndex0: number): Array<string | null> 
       `${year}-${String(monthIndex0 + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`
     );
   }
-  while (cells.length % 7 !== 0) cells.push(null);
+  while (cells.length < 42) cells.push(null);
   return cells;
 }
 
@@ -69,6 +78,7 @@ export function SadhanaCalendar({
   onPublicCalendarToggle,
   serverCurrentStreak = null,
   serverLongestStreak = null,
+  selectedDateKey = null,
   onSelectDate,
   revision = 0,
   readOnlyCells,
@@ -156,8 +166,17 @@ export function SadhanaCalendar({
     [viewYear, viewMonth]
   );
 
+  const monthLabelShort = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        year: "numeric",
+      }).format(new Date(viewYear, viewMonth, 1)),
+    [viewYear, viewMonth]
+  );
+
   const gridCells = useMemo(
-    () => makeMonthGrid(viewYear, viewMonth),
+    () => makeFixedMonthGrid(viewYear, viewMonth),
     [viewYear, viewMonth]
   );
 
@@ -207,78 +226,80 @@ export function SadhanaCalendar({
     setViewMonth(now.getMonth());
   };
 
-  const content = (
-    <div className={isReadOnly ? "" : "surface-plaque mt-6 rounded-2xl border-temple-brass/50 p-4 sm:p-6"}>
-      {/* Calendar Header & Month Nav */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
+  const monthlySummaryLabel =
+    monthlyTotals.rounds > 0
+      ? `${monthlyTotals.rounds} ${monthlyTotals.rounds === 1 ? "round" : "rounds"}`
+      : monthlyTotals.naam > 0
+      ? `${monthlyTotals.naam} naam`
+      : "No rounds yet";
+
+  const partialLegendLabel =
+    dailySankalpaGoal > 1 ? `1–${dailySankalpaGoal - 1}` : "1+";
+
+  const card = (
+    <div className="surface-plaque mx-auto w-full max-w-[460px] rounded-2xl border-temple-brass/55 p-3.5 sm:p-5">
+      {/* Row 1: Month Navigation + Monthly Rounds Summary */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
             onClick={goPrevMonth}
             aria-label="Previous month"
-            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-temple-divider bg-temple-walnut/50 text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-temple-divider bg-temple-walnut/50 text-ink-secondary transition-colors hover:border-temple-gold hover:text-ink-primary sm:h-9 sm:w-9"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <h3 className="min-w-[155px] text-center font-display text-lg font-semibold text-ink-primary">
-            {monthLabel}
+          <h3 className="min-w-[74px] text-center font-display text-sm font-semibold tracking-[0.02em] text-ink-primary sm:min-w-[144px] sm:text-base">
+            <span className="sm:hidden">{monthLabelShort}</span>
+            <span className="hidden sm:inline">{monthLabel}</span>
           </h3>
           <button
             type="button"
             onClick={goNextMonth}
             disabled={isCurrentMonth}
             aria-label="Next month"
-            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-temple-divider bg-temple-walnut/50 text-ink-secondary hover:border-temple-gold hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-temple-divider bg-temple-walnut/50 text-ink-secondary transition-colors hover:border-temple-gold hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-30 sm:h-9 sm:w-9"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           {!isCurrentMonth && (
             <button
               type="button"
               onClick={goToday}
-              className="btn-brass-ghost min-h-[36px] rounded-xl px-3 text-xs font-medium text-temple-gold"
+              className="rounded-lg border border-temple-brass/60 bg-temple-walnut/40 px-2 py-1 text-[11px] font-medium text-temple-gold hover:border-temple-gold"
             >
               Today
             </button>
           )}
-        </div>
-
-        {/* Streak Pills */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {displayedCurrentStreak > 0 && (
-            <span className="tabular-counter inline-flex items-center gap-1.5 rounded-full border border-temple-vermilion/50 bg-temple-vermilion/15 px-3 py-1 font-medium text-ink-primary">
-              <Flame className="h-3.5 w-3.5 text-temple-vermilion" aria-hidden="true" />
-              {displayedCurrentStreak}d current
-            </span>
-          )}
-          {displayedLongestStreak > 0 && (
-            <span className="tabular-counter inline-flex items-center gap-1.5 rounded-full border border-temple-gold/50 bg-temple-gold/10 px-3 py-1 font-medium text-temple-gold">
-              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-              {displayedLongestStreak}d longest
-            </span>
-          )}
-          {monthlyTotals.activeDays > 0 && (
-            <span className="tabular-counter rounded-full border border-temple-divider bg-temple-walnut/50 px-3 py-1 text-ink-secondary">
-              {monthlyTotals.rounds} rounds this month
-            </span>
-          )}
+          <span className="tabular-counter whitespace-nowrap rounded-lg border border-temple-divider/80 bg-temple-walnut/45 px-2 py-1 text-[11px] font-medium text-ink-secondary sm:px-2.5">
+            {monthlySummaryLabel}
+          </span>
         </div>
       </div>
 
-      {/* Weekday Labels */}
-      <div className="mt-5 grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium uppercase tracking-[0.1em] text-ink-muted sm:gap-2">
+      {/* Compact Weekday Labels */}
+      <div className="mt-3.5 grid grid-cols-7 gap-1 text-center text-[10px] font-medium uppercase tracking-[0.06em] text-ink-muted sm:gap-1.5 sm:tracking-[0.08em]">
         {WEEKDAYS.map((day) => (
-          <div key={day} className="py-1">
+          <div key={day} className="py-0.5">
             {day}
           </div>
         ))}
       </div>
 
-      {/* Month Grid */}
-      <div className="mt-1 grid grid-cols-7 gap-1.5 sm:gap-2">
+      {/* Fixed 6-Row Compact Grid (Zero Layout Shift Across Months) */}
+      <div className="mt-1 grid grid-cols-7 gap-1 sm:gap-1.5">
         {gridCells.map((dateKey, idx) => {
           if (!dateKey) {
-            return <div key={`empty-${idx}`} className="aspect-square" />;
+            return (
+              <div
+                key={`empty-${idx}`}
+                className="h-[42px] sm:h-[46px]"
+                aria-hidden="true"
+              />
+            );
           }
 
           const dayNum = Number(dateKey.slice(8, 10));
@@ -287,22 +308,29 @@ export function SadhanaCalendar({
           const naam = cell?.naamCount ?? 0;
           const texts = cell?.textsRead ?? 0;
           const isToday = dateKey === todayKey;
+          const isSelected = selectedDateKey === dateKey;
           const isFuture = dateKey > todayKey;
           const hasActivity = rounds > 0 || naam > 0;
           const metTarget = rounds >= dailySankalpaGoal;
 
           let toneClass =
-            "border-temple-divider/60 bg-temple-walnut/35 text-ink-secondary hover:border-temple-brass";
+            "border-temple-divider/45 bg-temple-walnut/30 text-ink-secondary hover:border-temple-brass/70";
           if (metTarget) {
             toneClass =
-              "border-temple-gold/80 bg-temple-gold/20 text-ink-primary hover:border-temple-gold shadow-temple-card";
+              "border-temple-gold/80 bg-temple-gold/15 text-ink-primary hover:border-temple-gold";
           } else if (hasActivity) {
             toneClass =
               "border-temple-emerald/60 bg-temple-emerald/15 text-ink-primary hover:border-temple-emerald";
           } else if (texts > 0) {
             toneClass =
-              "border-temple-teal/60 bg-temple-teal/15 text-ink-primary hover:border-temple-teal";
+              "border-temple-teal/55 bg-temple-teal/15 text-ink-primary hover:border-temple-teal";
           }
+
+          const ringClass = isSelected
+            ? "ring-2 ring-temple-gold"
+            : isToday
+            ? "ring-1 ring-temple-gold/80"
+            : "";
 
           return (
             <button
@@ -311,46 +339,58 @@ export function SadhanaCalendar({
               disabled={isFuture}
               onClick={() => onSelectDate?.(dateKey)}
               aria-label={`${dateKey}: ${rounds} rounds, ${naam} naam japa`}
-              className={`relative flex aspect-square min-h-[44px] flex-col items-center justify-center rounded-xl border p-1 transition-all duration-hover ease-meditative focus-visible:outline-2 focus-visible:outline-temple-gold disabled:cursor-default disabled:opacity-35 sm:min-h-[60px] ${toneClass} ${
-                isToday ? "ring-2 ring-temple-gold/70 ring-offset-1 ring-offset-temple-rosewood" : ""
-              }`}
+              aria-pressed={isSelected || undefined}
+              className={`relative flex h-[42px] flex-col items-center justify-center rounded-lg border transition-colors duration-hover focus-visible:outline-2 focus-visible:outline-temple-gold disabled:cursor-default disabled:opacity-30 sm:h-[46px] sm:rounded-xl ${toneClass} ${ringClass}`}
             >
-              <span className="tabular-counter text-[11px] font-medium leading-none sm:text-xs">
+              <span
+                className={`tabular-counter text-[12px] leading-none sm:text-[13px] ${
+                  isToday || hasActivity ? "font-semibold" : "font-medium"
+                }`}
+              >
                 {dayNum}
               </span>
-              {hasActivity ? (
-                <span
-                  className={`tabular-counter mt-1 text-[10px] font-semibold leading-none sm:text-xs ${
-                    metTarget ? "text-temple-gold" : "text-temple-emerald"
-                  }`}
-                >
-                  {rounds > 0 ? `${rounds}r` : `${naam}`}
-                </span>
-              ) : texts > 0 ? (
-                <span
-                  className="mt-1 h-1.5 w-1.5 rounded-full bg-temple-teal"
-                  aria-hidden="true"
-                />
-              ) : null}
+
+              {/* Fixed-height micro-indicator slot — never wraps or inflates row height */}
+              <span className="mt-1 flex h-[10px] items-center justify-center leading-none">
+                {rounds > 0 ? (
+                  <span
+                    className={`tabular-counter whitespace-nowrap text-[9px] font-semibold leading-none ${
+                      metTarget ? "text-temple-gold" : "text-temple-emerald"
+                    }`}
+                  >
+                    {rounds}r
+                  </span>
+                ) : naam > 0 ? (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-temple-emerald"
+                    aria-hidden="true"
+                  />
+                ) : texts > 0 ? (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-temple-teal"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Legend */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-temple-divider/60 pt-3.5 text-[11px] text-ink-muted">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-temple-divider/70 bg-temple-walnut/40" />
-            Rest
+      {/* Compact Legend & Privacy / Share Toggle Bar */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-temple-divider/55 pt-2.5 text-[11px] text-ink-muted">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-[3px] border border-temple-divider/60 bg-temple-walnut/35" />
+            0
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-temple-emerald/70 bg-temple-emerald/20" />
-            Chanted
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-[3px] border border-temple-emerald/70 bg-temple-emerald/20" />
+            {partialLegendLabel}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded border border-temple-gold/80 bg-temple-gold/25" />
-            {dailySankalpaGoal}+ rounds
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-[3px] border border-temple-gold/80 bg-temple-gold/25" />
+            {dailySankalpaGoal}+
           </span>
         </div>
 
@@ -358,20 +398,18 @@ export function SadhanaCalendar({
           <span>
             {privateMode ? (
               <span className="inline-flex items-center gap-1 text-temple-gold">
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                Private mode — calendar &amp; streaks hidden publicly
+                <EyeOff className="h-3 w-3" aria-hidden="true" />
+                Private
               </span>
             ) : (
               onPublicCalendarToggle && (
                 <button
                   type="button"
                   onClick={() => onPublicCalendarToggle(!publicCalendarEnabled)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-temple-divider px-2.5 py-1 text-[11px] text-ink-secondary hover:border-temple-gold hover:text-temple-gold"
+                  className="inline-flex items-center gap-1 rounded-md border border-temple-divider/80 px-2 py-0.5 text-[10px] font-medium text-ink-secondary transition-colors hover:border-temple-gold hover:text-temple-gold"
                 >
                   <Globe className="h-3 w-3" aria-hidden="true" />
-                  {publicCalendarEnabled
-                    ? "Public Day Links: On"
-                    : "Public Day Links: Off"}
+                  {publicCalendarEnabled ? "Public links: On" : "Public links: Off"}
                 </button>
               )
             )}
@@ -385,11 +423,11 @@ export function SadhanaCalendar({
     return (
       <div>
         {readOnlyTitle && (
-          <p className="mb-3 font-display text-sm font-medium text-ink-primary">
+          <p className="mb-3 text-center font-display text-sm font-medium text-ink-primary">
             {readOnlyTitle}
           </p>
         )}
-        {content}
+        {card}
       </div>
     );
   }
@@ -398,23 +436,42 @@ export function SadhanaCalendar({
     <section
       id="sadhana-calendar"
       aria-label="Sādhana Calendar and Streaks"
-      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-temple-gold">
-            Consistency &amp; Reflection
-          </p>
-          <h2 className="mt-1 font-display text-2xl font-semibold tracking-[0.03em] text-ink-primary sm:text-3xl">
-            Sādhana Calendar
-          </h2>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Tap any day to review entries, delete mistakes with full recalculation, or share that day’s card.
-          </p>
-        </div>
+      <div className="mx-auto max-w-[460px] text-center">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-temple-gold">
+          Consistency &amp; Reflection
+        </p>
+        <h2 className="mt-1 font-display text-2xl font-semibold tracking-[0.03em] text-ink-primary sm:text-3xl">
+          Sādhana Calendar
+        </h2>
+        <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
+          Tap any day to inspect entries or share a card.
+        </p>
+
+        {/* Compact Streak Pills (hidden when 0 — zero fake metrics) */}
+        {(displayedCurrentStreak > 0 || displayedLongestStreak > 0) && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
+            {displayedCurrentStreak > 0 && (
+              <span className="tabular-counter inline-flex items-center gap-1 rounded-full border border-temple-vermilion/50 bg-temple-vermilion/15 px-2.5 py-0.5 font-medium text-ink-primary">
+                <Flame
+                  className="h-3 w-3 text-temple-vermilion"
+                  aria-hidden="true"
+                />
+                {displayedCurrentStreak}d streak
+              </span>
+            )}
+            {displayedLongestStreak > 0 && (
+              <span className="tabular-counter inline-flex items-center gap-1 rounded-full border border-temple-gold/50 bg-temple-gold/10 px-2.5 py-0.5 font-medium text-temple-gold">
+                <Trophy className="h-3 w-3" aria-hidden="true" />
+                {displayedLongestStreak}d best
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {content}
+      <div className="mt-5">{card}</div>
     </section>
   );
 }

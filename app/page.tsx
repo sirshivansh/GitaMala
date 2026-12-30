@@ -421,6 +421,7 @@ export default function HomePage() {
           }}
           serverCurrentStreak={serverStreaks.current}
           serverLongestStreak={serverStreaks.longest}
+          selectedDateKey={selectedDayKey}
           onSelectDate={(dateKey) => setSelectedDayKey(dateKey)}
           revision={refreshTick}
         />
