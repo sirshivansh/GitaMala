@@ -101,7 +101,7 @@ export function LiveChantRooms() {
         </Link>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {rooms.map((room) => {
           const speed = room.settings?.playback_speed ?? 1.0;
 

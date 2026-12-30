@@ -356,8 +356,9 @@ export async function fetchSanghaGroups(
   })) as SanghaGroupEntry[];
 }
 
-export async function fetchMyTodayRounds(
-  userId: string
+export async function fetchMyRoundsForDate(
+  userId: string,
+  dateKey: string
 ): Promise<number | null> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return null;
@@ -366,16 +367,22 @@ export async function fetchMyTodayRounds(
     typeof Intl !== "undefined"
       ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
       : "UTC";
-  const todayLocal = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
   const { data, error } = await supabase.rpc("get_user_daily_rounds", {
     p_user_id: userId,
-    p_date: todayLocal,
+    p_date: dateKey,
     p_timezone: timezone,
   });
 
   if (error || data === null || data === undefined) return null;
   return Number(data);
+}
+
+export async function fetchMyTodayRounds(
+  userId: string
+): Promise<number | null> {
+  const todayLocal = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
+  return fetchMyRoundsForDate(userId, todayLocal);
 }
 
 export async function updatePrivateMode(isPrivate: boolean): Promise<boolean> {

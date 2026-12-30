@@ -390,7 +390,7 @@ export function LandingHero({
               </div>
             )}
 
-            <h1 className="font-display text-[2rem] font-semibold leading-[1.15] tracking-[0.03em] text-ink-primary sm:text-5xl lg:text-[3.35rem]">
+            <h1 className="font-display text-[clamp(1.85rem,4.5vw,3.35rem)] font-semibold leading-[1.15] tracking-[0.03em] text-ink-primary">
               Offer Every Round.{" "}
               <span className="text-temple-gold">Walk the Gītā</span> Together.
             </h1>
@@ -436,7 +436,7 @@ export function LandingHero({
             {/* Real-Only Stats Plaque (hidden entirely when all real values are 0) */}
             {visibleStatItems.length > 0 && (
               <div
-                className="surface-plaque mt-9 grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl border-temple-brass/50 p-4 sm:grid-cols-4 sm:p-5"
+                className="surface-plaque mt-9 grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl border-temple-brass/50 p-4 sm:grid-cols-[repeat(auto-fit,minmax(125px,1fr))] sm:p-5"
                 aria-label="Devotional statistics"
               >
                 {visibleStatItems.map((item) => (
@@ -462,7 +462,7 @@ export function LandingHero({
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.85, delay: 0.1, ease: MEDITATIVE_EASE }}
-            className="relative mx-auto w-full max-w-[268px] sm:max-w-[340px] lg:col-span-5 lg:max-w-[390px]"
+            className="relative mx-auto w-full max-w-[min(78vw,320px)] sm:max-w-[340px] lg:col-span-5 lg:max-w-[395px]"
           >
             <div
               className="halo-stippled animate-halo-spin pointer-events-none absolute -inset-6 rounded-full"

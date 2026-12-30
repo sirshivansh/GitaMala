@@ -492,7 +492,11 @@ export function renderDailySummaryCard(
   const headlineY = dateY + (isStory ? 140 : isSquare ? 80 : 102);
   ctx.fillStyle = palette.inkPrimary;
   ctx.font = `600 ${isStory ? 76 : isSquare ? 58 : 66}px "Cinzel", Georgia, serif`;
-  ctx.fillText("Today’s Sādhana", cx, headlineY);
+  ctx.fillText(
+    summary.isToday ? "Today’s Sādhana" : "Daily Sādhana",
+    cx,
+    headlineY
+  );
 
   const cleanName = options.devoteeName?.trim() ?? "";
   let afterHeaderY = headlineY + (isStory ? 56 : 44);
@@ -611,7 +615,7 @@ export function renderDailySummaryCard(
         "Naam Japa",
         formattedNaam,
         palette.gold,
-        "names chanted today",
+        summary.isToday ? "names chanted today" : "names chanted",
         "on sacred Tulsi beads",
         true
       );
@@ -637,7 +641,13 @@ export function renderDailySummaryCard(
         "Gītā Study",
         String(summary.textsTotalToday),
         palette.emerald,
-        summary.textsTotalToday === 1 ? "text read today" : "texts read today",
+        summary.textsTotalToday === 1
+          ? summary.isToday
+            ? "text read today"
+            : "text read"
+          : summary.isToday
+          ? "texts read today"
+          : "texts read",
         sub2,
         false
       );
@@ -654,7 +664,13 @@ export function renderDailySummaryCard(
 
     ctx.fillStyle = palette.inkPrimary;
     ctx.font = `italic 500 ${isStory ? 44 : 36}px "Cormorant Garamond", Georgia, serif`;
-    ctx.fillText("Setting today’s devotional saṅkalpa", cx, cardsTopY + (isSquare ? 105 : 125));
+    ctx.fillText(
+      summary.isToday
+        ? "Setting today’s devotional saṅkalpa"
+        : "A quiet day of remembrance",
+      cx,
+      cardsTopY + (isSquare ? 105 : 125)
+    );
     ctx.restore();
   }
 

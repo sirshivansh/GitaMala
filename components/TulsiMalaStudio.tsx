@@ -947,8 +947,8 @@ export function TulsiMalaStudio({
               {statusMessage ?? ""}
             </div>
 
-            {/* Interactive SVG Mala Ring */}
-            <div className="relative flex w-full max-w-[330px] select-none items-center justify-center sm:max-w-[420px]">
+            {/* Interactive SVG Mala Ring — mathematically proportional across every screen size */}
+            <div className="relative flex aspect-square w-full max-w-[min(88vw,350px)] select-none items-center justify-center sm:max-w-[400px] xl:max-w-[430px]">
               {/* Completion Lamp Bloom Ring */}
               <AnimatePresence>
                 {showBloom && (
@@ -1246,23 +1246,23 @@ export function TulsiMalaStudio({
                 )}
               </svg>
 
-              {/* Center Interactive Tap Medallion */}
+              {/* Center Interactive Tap Medallion — percentage-sized for perfect centering at 320px–2560px */}
               <button
                 type="button"
                 onClick={() => advanceBead("manual")}
                 aria-label={`Count next bead (${completedBeads} of ${beadsPerRound} completed)`}
-                className="group absolute left-1/2 top-1/2 z-20 flex h-[138px] w-[138px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-temple-brass/75 bg-temple-elevated/95 text-center shadow-temple-card transition-all duration-hover ease-meditative hover:border-temple-gold focus-visible:outline-2 focus-visible:outline-temple-gold active:scale-[0.97] sm:h-[174px] sm:w-[174px]"
+                className="group absolute left-1/2 top-1/2 z-20 flex h-[41%] w-[41%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-temple-brass/75 bg-temple-elevated/95 text-center shadow-temple-card transition-all duration-hover ease-meditative hover:border-temple-gold focus-visible:outline-2 focus-visible:outline-temple-gold active:scale-[0.97]"
               >
-                <span className="font-body text-[10px] font-medium uppercase tracking-[0.2em] text-temple-gold">
+                <span className="font-body text-[clamp(0.56rem,1.8vw,0.65rem)] font-medium uppercase tracking-[0.2em] text-temple-gold">
                   {completedBeads === 0 ? "Sumeru" : `Round ${sessionRounds + 1}`}
                 </span>
-                <span className="tabular-counter mt-0.5 font-display text-4xl font-semibold leading-none text-ink-primary sm:text-5xl">
+                <span className="tabular-counter mt-0.5 font-display text-[clamp(2rem,8vw,3.15rem)] font-semibold leading-none text-ink-primary">
                   {completedBeads}
                 </span>
-                <span className="tabular-counter mt-1 text-[11px] text-ink-muted sm:text-xs">
+                <span className="tabular-counter mt-1 text-[clamp(0.62rem,2.2vw,0.75rem)] text-ink-muted">
                   of {beadsPerRound} beads
                 </span>
-                <span className="mt-1.5 text-[10px] font-medium text-ink-secondary transition-colors group-hover:text-temple-gold sm:mt-2.5 sm:text-[11px]">
+                <span className="mt-1.5 text-[clamp(0.56rem,2vw,0.69rem)] font-medium text-ink-secondary transition-colors group-hover:text-temple-gold sm:mt-2">
                   {isAutoPaceRunning ? "Tap to advance" : "Tap · or Space"}
                 </span>
               </button>

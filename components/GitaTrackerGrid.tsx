@@ -614,7 +614,7 @@ export function GitaTrackerGrid({
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ duration: 0.3, ease: MEDITATIVE_EASE }}
-                className="relative z-10 flex h-[100dvh] w-full max-w-2xl flex-col border-l border-temple-brass/60 bg-temple-walnut shadow-2xl"
+                className="relative z-10 flex h-[100dvh] w-full flex-col border-l border-temple-brass/60 bg-temple-walnut shadow-2xl sm:max-w-xl lg:max-w-2xl"
               >
                 {/* Drawer Header */}
                 <div className="pt-safe border-b border-temple-divider bg-temple-rosewood/95 px-4 pb-3.5 pt-4 sm:px-5">

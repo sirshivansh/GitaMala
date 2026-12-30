@@ -30,26 +30,28 @@ type LocalDailyRoundsStore = Record<string, LocalDailyRoundBucket>;
 export interface DailyProgressSummary {
   /** Local YYYY-MM-DD key */
   dateKey: string;
+  /** True when dateKey matches the user's current local calendar date */
+  isToday: boolean;
   /** Formatted human date, e.g. "Monday, December 29, 2026" */
   formattedDate: string;
-  /** Whole japa rounds completed today (live + manual rounds + whole rounds from naam) */
+  /** Whole japa rounds completed on this date (live + manual rounds + whole rounds from naam) */
   roundsToday: number;
-  /** Total exact naam japa count today (rounds * 108 + extra manual naam counts) */
+  /** Total exact naam japa count on this date (rounds * 108 + extra manual naam counts) */
   totalNaamToday: number;
   /** Remaining partial beads beyond whole rounds (0–107) */
   extraBeadsToday: number;
-  /** Total timed chanting seconds today (only from live mala rounds) */
+  /** Total timed chanting seconds on this date (only from live mala rounds) */
   chantingSecondsToday: number;
-  /** Total Gītā texts touched today (read + studied + memorized) */
+  /** Total Gītā texts touched on this date (read + studied + memorized) */
   textsTotalToday: number;
   readCountToday: number;
   studiedCountToday: number;
   memorizedCountToday: number;
-  /** Distinct chapters touched today, sorted ascending */
+  /** Distinct chapters touched on this date, sorted ascending */
   chaptersToday: ChapterNumber[];
-  /** Up to 6 sample verse IDs touched today (e.g. ["2.13", "2.47"]) */
+  /** Up to 6 sample verse IDs touched on this date (e.g. ["2.13", "2.47"]) */
   sampleVersesToday: string[];
-  /** Optional latest manual reflection/note recorded today */
+  /** Optional latest manual reflection/note recorded on this date */
   latestNote: string;
 }
 
@@ -61,6 +63,25 @@ export function getLocalDateKey(date: Date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parses a YYYY-MM-DD local date key safely without UTC timezone shifting.
+ */
+export function parseLocalDateKey(dateKey: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey.trim());
+  if (!match) return new Date();
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+export function formatShortDateLabel(dateKey: string): string {
+  const todayKey = getLocalDateKey();
+  if (dateKey === todayKey) return "Today";
+  const d = parseLocalDateKey(dateKey);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(d);
 }
 
 export function formatReadableDate(date: Date = new Date()): string {
@@ -287,21 +308,54 @@ function readLocalGitaProgress(): VerseProgressMap {
 }
 
 /**
- * Compiles a strictly real summary of today's activity using persistent localStorage
- * and optional Supabase-fetched overrides. Zero fabricated fallback values.
+ * Returns all local YYYY-MM-DD keys that have recorded chanting or Gītā study,
+ * sorted newest first.
  */
-export function buildTodaySummary(options?: {
-  serverTodayRounds?: number | null;
-  gitaProgress?: VerseProgressMap;
-  extraSessionRounds?: number;
-}): DailyProgressSummary {
-  const now = new Date();
-  const dateKey = getLocalDateKey(now);
+export function getSavedDateKeys(gitaProgress?: VerseProgressMap): string[] {
+  const dateSet = new Set<string>();
+  const store = readDailyStore();
+
+  for (const [key, bucket] of Object.entries(store)) {
+    const entries = getBucketEntries(bucket, key);
+    if (entries.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(key)) {
+      dateSet.add(key);
+    }
+  }
+
+  const gitaMap = gitaProgress ?? readLocalGitaProgress();
+  for (const entry of Object.values(gitaMap)) {
+    if (!entry || entry.status === "not_started" || !entry.last_read_at) {
+      continue;
+    }
+    const d = new Date(entry.last_read_at);
+    if (!Number.isNaN(d.getTime())) {
+      dateSet.add(getLocalDateKey(d));
+    }
+  }
+
+  return Array.from(dateSet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+}
+
+/**
+ * Compiles a strictly real summary for ANY local date (YYYY-MM-DD) using
+ * persistent localStorage and optional Supabase-fetched overrides.
+ */
+export function buildSummaryForDate(
+  dateKey: string,
+  options?: {
+    serverRoundsForDate?: number | null;
+    gitaProgress?: VerseProgressMap;
+    extraSessionRounds?: number;
+  }
+): DailyProgressSummary {
+  const todayKey = getLocalDateKey();
+  const isToday = dateKey === todayKey;
+  const dateObj = parseLocalDateKey(dateKey);
   const localBucket = getLocalBucketForDate(dateKey);
 
   const serverOrExtraRounds = Math.max(
-    options?.serverTodayRounds ?? 0,
-    options?.extraSessionRounds ?? 0
+    options?.serverRoundsForDate ?? 0,
+    isToday ? (options?.extraSessionRounds ?? 0) : 0
   );
   const roundsToday = Math.max(localBucket.rounds, serverOrExtraRounds);
   const totalNaamToday = Math.max(
@@ -349,7 +403,8 @@ export function buildTodaySummary(options?: {
 
   return {
     dateKey,
-    formattedDate: formatReadableDate(now),
+    isToday,
+    formattedDate: formatReadableDate(dateObj),
     roundsToday,
     totalNaamToday,
     extraBeadsToday,
@@ -365,4 +420,19 @@ export function buildTodaySummary(options?: {
         ? localBucket.notes[localBucket.notes.length - 1]
         : "",
   };
+}
+
+/**
+ * Convenience wrapper for today's summary.
+ */
+export function buildTodaySummary(options?: {
+  serverTodayRounds?: number | null;
+  gitaProgress?: VerseProgressMap;
+  extraSessionRounds?: number;
+}): DailyProgressSummary {
+  return buildSummaryForDate(getLocalDateKey(), {
+    serverRoundsForDate: options?.serverTodayRounds,
+    gitaProgress: options?.gitaProgress,
+    extraSessionRounds: options?.extraSessionRounds,
+  });
 }

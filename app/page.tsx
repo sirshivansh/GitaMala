@@ -183,8 +183,8 @@ export default function HomePage() {
     <div className="min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
       {/* Top Navbar — minimal, safe-area aware for mobile */}
       <header className="pt-safe sticky top-0 z-40 border-b border-temple-divider/80 bg-temple-walnut/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 sm:gap-2.5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-3 sm:px-6 2xl:max-w-7xl">
+          <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <PeacockCrestIcon />
             <span className="font-display text-base font-semibold tracking-[0.04em] text-ink-primary sm:text-lg">
               {APP_CONFIG.name}
@@ -192,24 +192,24 @@ export default function HomePage() {
           </Link>
 
           <nav
-            className="hidden items-center gap-6 text-sm text-ink-secondary md:flex"
+            className="hidden items-center gap-4 text-sm text-ink-secondary md:flex lg:gap-6"
             aria-label="Primary"
           >
             <a
               href="#chant-rooms"
-              className="transition-colors hover:text-temple-gold"
+              className="whitespace-nowrap transition-colors hover:text-temple-gold"
             >
               Practice Rooms
             </a>
             <a
               href="#gita-tracker"
-              className="transition-colors hover:text-temple-gold"
+              className="whitespace-nowrap transition-colors hover:text-temple-gold"
             >
               Gītā Tracker
             </a>
             <a
               href="#sangha-board"
-              className="transition-colors hover:text-temple-gold"
+              className="whitespace-nowrap transition-colors hover:text-temple-gold"
             >
               Sangha Boards
             </a>

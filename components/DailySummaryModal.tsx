@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
+  Calendar,
   Check,
   Copy,
   Download,
@@ -21,9 +22,14 @@ import {
   type ShareCardTheme,
 } from "@/lib/daily-card-canvas";
 import {
-  buildTodaySummary,
+  buildSummaryForDate,
+  formatShortDateLabel,
+  getLocalDateKey,
+  getSavedDateKeys,
   type DailyProgressSummary,
 } from "@/lib/daily-summary";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { fetchMyRoundsForDate } from "@/lib/sync-service";
 import type { VerseProgressMap } from "@/components/GitaTrackerGrid";
 
 const MEDITATIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -60,6 +66,9 @@ export function DailySummaryModal({
   defaultName = "",
 }: DailySummaryModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateKey());
+  const [savedDates, setSavedDates] = useState<string[]>([]);
+  const [serverDateRounds, setServerDateRounds] = useState<number | null>(null);
   const [format, setFormat] = useState<ShareCardFormat>("story");
   const [cardTheme, setCardTheme] = useState<ShareCardTheme>(defaultTheme);
   const [devoteeName, setDevoteeName] = useState<string>("");
@@ -70,6 +79,8 @@ export function DailySummaryModal({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const todayKey = getLocalDateKey();
 
   const flash = (msg: string) => {
     setFeedback(msg);
@@ -83,17 +94,14 @@ export function DailySummaryModal({
     };
   }, []);
 
-  // Recompute real today summary whenever modal opens or inputs change
+  // Reset to today & inspect saved dates / capabilities when opening
   useEffect(() => {
     if (!open) return;
 
+    const currentToday = getLocalDateKey();
+    setSelectedDate(currentToday);
     setCardTheme(defaultTheme);
-    const nextSummary = buildTodaySummary({
-      serverTodayRounds,
-      gitaProgress,
-      extraSessionRounds,
-    });
-    setSummary(nextSummary);
+    setSavedDates(getSavedDateKeys(gitaProgress).slice(0, 6));
 
     try {
       const savedName = window.localStorage.getItem(SHARE_NAME_KEY);
@@ -105,11 +113,6 @@ export function DailySummaryModal({
       // Ignore storage errors
     }
 
-    if (nextSummary.latestNote) {
-      setReflection((prev) => prev || nextSummary.latestNote);
-    }
-
-    // Detect browser image-sharing / clipboard capabilities cleanly
     if (typeof navigator !== "undefined") {
       try {
         const testFile = new File([""], "card.png", { type: "image/png" });
@@ -127,7 +130,49 @@ export function DailySummaryModal({
           typeof ClipboardItem !== "undefined"
       );
     }
-  }, [open, serverTodayRounds, gitaProgress, extraSessionRounds, defaultTheme, defaultName]);
+  }, [open, defaultTheme, defaultName, gitaProgress]);
+
+  // Fetch selected past date's rounds from Supabase when signed in
+  useEffect(() => {
+    if (!open) return;
+    if (selectedDate === getLocalDateKey()) {
+      setServerDateRounds(serverTodayRounds);
+      return;
+    }
+
+    setServerDateRounds(null);
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    let cancelled = false;
+    void (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || cancelled) return;
+      const rounds = await fetchMyRoundsForDate(user.id, selectedDate);
+      if (!cancelled && rounds !== null) {
+        setServerDateRounds(rounds);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, selectedDate, serverTodayRounds]);
+
+  // Rebuild real summary whenever selected date or data changes
+  useEffect(() => {
+    if (!open) return;
+
+    const nextSummary = buildSummaryForDate(selectedDate, {
+      serverRoundsForDate: serverDateRounds,
+      gitaProgress,
+      extraSessionRounds,
+    });
+    setSummary(nextSummary);
+    setReflection(nextSummary.latestNote || "");
+  }, [open, selectedDate, serverDateRounds, gitaProgress, extraSessionRounds]);
 
   // Escape to close & lock body scroll while modal is open
   useEffect(() => {
@@ -177,16 +222,16 @@ export function DailySummaryModal({
 
   const activeSpec =
     SHARE_CARD_FORMATS.find((f) => f.key === format) ?? SHARE_CARD_FORMATS[0];
-  const hasTodayActivity = Boolean(
+  const hasDateActivity = Boolean(
     summary &&
       (summary.roundsToday > 0 ||
         summary.totalNaamToday > 0 ||
         summary.textsTotalToday > 0)
   );
-  const canExport = hasTodayActivity || Boolean(reflection.trim());
+  const canExport = hasDateActivity || Boolean(reflection.trim());
 
   const getExportFilename = () => {
-    const datePart = summary?.dateKey ?? "today";
+    const datePart = summary?.dateKey ?? selectedDate;
     const ratioSlug = activeSpec.ratio.replace(":", "x");
     return `gitamala-sadhana-${datePart}-${ratioSlug}.png`;
   };
@@ -219,12 +264,13 @@ export function DailySummaryModal({
       if (!blob) return;
       const file = new File([blob], getExportFilename(), { type: "image/png" });
       await navigator.share({
-        title: "Today's Sādhana — GitaMala",
+        title: summary?.isToday
+          ? "Today's Sādhana — GitaMala"
+          : `Daily Sādhana (${summary?.dateKey}) — GitaMala`,
         files: [file],
       });
       flash("Shared card.");
     } catch (err) {
-      // User cancelling native share is normal — ignore AbortError silently
       if ((err as { name?: string })?.name !== "AbortError") {
         flash("Could not open share sheet — try Download PNG instead.");
       }
@@ -255,7 +301,7 @@ export function DailySummaryModal({
       <AnimatePresence>
         {open && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
+            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 lg:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="daily-card-modal-title"
@@ -277,36 +323,36 @@ export function DailySummaryModal({
               className="surface-plaque pb-safe relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border-temple-brass/70 sm:rounded-2xl"
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-temple-divider bg-temple-rosewood/95 px-5 py-3.5">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-temple-gold">
+              <div className="flex items-center justify-between border-b border-temple-divider bg-temple-rosewood/95 px-4 py-3.5 sm:px-5">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-temple-gold sm:text-[11px]">
                     Shareable Summary Card
                   </p>
                   <h2
                     id="daily-card-modal-title"
-                    className="font-display text-lg font-semibold text-ink-primary sm:text-xl"
+                    className="truncate font-display text-lg font-semibold text-ink-primary sm:text-xl"
                   >
-                    Today’s Sādhana
+                    {summary?.isToday ? "Today’s Sādhana" : "Daily Sādhana"}
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Close daily summary card modal"
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-temple-divider text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
+                  className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-temple-divider text-ink-secondary hover:border-temple-gold hover:text-ink-primary"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               {/* Body */}
-              <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto overscroll-y-contain p-4 sm:p-5 lg:grid-cols-12">
+              <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto overscroll-y-contain p-4 sm:gap-5 sm:p-5 lg:grid-cols-12">
                 {/* LEFT: Live Canvas Preview */}
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-temple-divider/70 bg-temple-walnut/60 p-3 sm:p-4 lg:col-span-7">
-                  <div className="flex max-h-[38dvh] w-full items-center justify-center lg:max-h-[54vh]">
+                  <div className="flex max-h-[38dvh] w-full items-center justify-center lg:max-h-[56dvh]">
                     <canvas
                       ref={canvasRef}
-                      className="max-h-[36dvh] w-auto max-w-full rounded-xl shadow-temple-card lg:max-h-[52vh]"
+                      className="max-h-[36dvh] w-auto max-w-full rounded-xl shadow-temple-card lg:max-h-[54dvh]"
                       style={{
                         aspectRatio: `${activeSpec.width} / ${activeSpec.height}`,
                       }}
@@ -318,25 +364,84 @@ export function DailySummaryModal({
                   </p>
                 </div>
 
-                {/* RIGHT: Format, Theme & Share Controls */}
-                <div className="flex flex-col gap-4 lg:col-span-5">
-                  {!hasTodayActivity && (
+                {/* RIGHT: Date, Format, Theme & Share Controls */}
+                <div className="flex flex-col gap-3.5 lg:col-span-5">
+                  {/* Date Picker — share ANY past day or Today */}
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                        <Calendar className="h-3.5 w-3.5 text-temple-gold" aria-hidden="true" />
+                        Select Date
+                      </span>
+                      {selectedDate !== todayKey && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDate(todayKey)}
+                          className="text-[11px] font-medium text-temple-gold hover:underline"
+                        >
+                          Back to Today
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="date"
+                      max={todayKey}
+                      value={selectedDate}
+                      onChange={(e) => {
+                        if (e.target.value) setSelectedDate(e.target.value);
+                      }}
+                      className="tabular-counter min-h-[42px] w-full rounded-xl border border-temple-divider bg-temple-walnut/80 px-3 text-base text-ink-primary focus:border-temple-gold focus:outline-none sm:text-xs"
+                    />
+                    {savedDates.length > 0 && (
+                      <div className="no-scrollbar mt-2 flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5">
+                        {savedDates.map((dk) => {
+                          const active = selectedDate === dk;
+                          return (
+                            <button
+                              key={dk}
+                              type="button"
+                              onClick={() => setSelectedDate(dk)}
+                              className={`tabular-counter min-h-[30px] shrink-0 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                                active
+                                  ? "border-temple-gold bg-temple-gold/20 text-temple-gold"
+                                  : "border-temple-divider bg-temple-walnut/40 text-ink-secondary hover:border-temple-brass"
+                              }`}
+                            >
+                              {formatShortDateLabel(dk)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {!hasDateActivity && (
                     <div className="rounded-xl border border-temple-brass/50 bg-temple-gold/10 p-3 text-xs leading-relaxed text-ink-secondary">
-                      No rounds or Gītā verses logged today yet. You can{" "}
-                      <Link
-                        href="/studio"
-                        onClick={onClose}
-                        className="font-medium text-temple-gold hover:underline"
-                      >
-                        begin chanting
-                      </Link>{" "}
-                      or add a reflection note below to share today’s saṅkalpa.
+                      {summary?.isToday ? (
+                        <>
+                          No rounds or Gītā verses logged today yet.{" "}
+                          <Link
+                            href="/studio"
+                            onClick={onClose}
+                            className="font-medium text-temple-gold hover:underline"
+                          >
+                            Begin chanting
+                          </Link>{" "}
+                          or add a reflection note below.
+                        </>
+                      ) : (
+                        <>
+                          No rounds or Gītā verses recorded on{" "}
+                          <strong className="text-ink-primary">{selectedDate}</strong>.
+                          Pick another saved day or add a reflection to share.
+                        </>
+                      )}
                     </div>
                   )}
 
                   {/* Format Selector */}
                   <div>
-                    <span className="mb-2 block text-xs font-medium text-ink-secondary">
+                    <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
                       Card Format
                     </span>
                     <div className="grid grid-cols-2 gap-2">
@@ -347,7 +452,7 @@ export function DailySummaryModal({
                             key={spec.key}
                             type="button"
                             onClick={() => setFormat(spec.key)}
-                            className={`flex min-h-[46px] flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left transition-colors ${
+                            className={`flex min-h-[44px] flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left transition-colors ${
                               active
                                 ? "border-temple-gold bg-temple-gold/[0.18] text-ink-primary"
                                 : "border-temple-divider bg-temple-walnut/40 text-ink-secondary hover:border-temple-brass"
@@ -370,7 +475,7 @@ export function DailySummaryModal({
 
                   {/* Theme Switcher */}
                   <div>
-                    <span className="mb-2 block text-xs font-medium text-ink-secondary">
+                    <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
                       Card Theme
                     </span>
                     <div className="grid grid-cols-2 gap-2">
@@ -402,7 +507,7 @@ export function DailySummaryModal({
                   </div>
 
                   {/* Optional Name & Reflection */}
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <label className="block">
                       <span className="mb-1 block text-xs font-medium text-ink-secondary">
                         Your name (optional)
@@ -419,7 +524,7 @@ export function DailySummaryModal({
 
                     <label className="block">
                       <span className="mb-1 flex items-center justify-between text-xs font-medium text-ink-secondary">
-                        <span>Today’s reflection (optional)</span>
+                        <span>Reflection note (optional)</span>
                         <span className="tabular-counter text-[10px] text-ink-muted">
                           {reflection.length}/120
                         </span>
@@ -436,7 +541,7 @@ export function DailySummaryModal({
                   </div>
 
                   {/* Actions */}
-                  <div className="mt-auto flex flex-col gap-2 pt-2">
+                  <div className="mt-auto flex flex-col gap-2 pt-1">
                     {canNativeShareFiles && (
                       <button
                         type="button"
