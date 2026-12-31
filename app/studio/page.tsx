@@ -23,7 +23,7 @@ import {
   syncGuestDataToSupabase,
   updatePrivateMode,
 } from "@/lib/sync-service";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 const PRIVATE_MODE_KEY = "gitamala:private-mode";
 
@@ -37,6 +37,7 @@ function flagEmoji(code: string): string {
 }
 
 function StudioInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const roomSlug = searchParams.get("room");
   const [todayRounds, setTodayRounds] = useState(0);
@@ -237,6 +238,7 @@ function StudioInner() {
         onOpenShareCard={() => setShareOpen(true)}
         onOpenSelfEntry={() => setSelfEntryOpen(true)}
         onRoundComplete={handleRoundComplete}
+        onStopSession={() => router.push("/")}
       />
 
       <SelfEntryModal

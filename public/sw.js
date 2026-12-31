@@ -1,8 +1,12 @@
 /* GitaMala Service Worker — Lightweight PWA Shell & Offline Cache */
-const CACHE_NAME = "gitamala-shell-v1";
+const CACHE_NAME = "gitamala-shell-v2";
 const STATIC_ASSETS = [
   "/",
   "/studio",
+  "/rooms",
+  "/gita",
+  "/calendar",
+  "/sangha",
   "/manifest.webmanifest",
   "/icon.svg",
   "/icons/icon-192.png",

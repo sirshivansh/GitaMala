@@ -314,7 +314,7 @@ export function LandingHero({
   stats,
   liveDevoteesNow = 0,
   activeConnectedRooms = 0,
-  gitaHref = "#gita-tracker",
+  gitaHref = "/gita",
 }: LandingHeroProps) {
   const [artFailed, setArtFailed] = useState(false);
 

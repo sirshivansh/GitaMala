@@ -21,16 +21,19 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Square,
   Undo2,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/app-config";
 import {
+  ROUND_COMPLETE_HAPTIC_PATTERN,
   applyPitchPreservedRate,
   playTempleBell,
   playWoodBeadTick,
   triggerHaptic,
+  triggerRoundCompleteFeedback,
   unlockAudioContext,
 } from "@/lib/audio-engine";
 import { recordLocalDailyRound } from "@/lib/daily-summary";
@@ -74,6 +77,8 @@ export interface TulsiMalaStudioProps {
   onOpenShareCard?: () => void;
   /** Optional callback to open manual Rounds / Naam Japa self-entry modal */
   onOpenSelfEntry?: () => void;
+  /** Optional callback fired when user confirms Stop Session */
+  onStopSession?: () => void;
 }
 
 interface PersistedPreferences {
@@ -217,6 +222,7 @@ export function TulsiMalaStudio({
   onPrivateModeChange,
   onOpenShareCard,
   onOpenSelfEntry,
+  onStopSession,
 }: TulsiMalaStudioProps) {
   // Hydration flag so localStorage never causes SSR mismatch
   const [hydrated, setHydrated] = useState(false);
@@ -245,6 +251,7 @@ export function TulsiMalaStudio({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [paceNotice, setPaceNotice] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [stopModalOpen, setStopModalOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [scriptMode, setScriptMode] = useState<MantraScriptMode>("both");
   const [bellEnabled, setBellEnabled] = useState<boolean>(true);
@@ -553,11 +560,13 @@ export function TulsiMalaStudio({
         if (bloomTimerRef.current) clearTimeout(bloomTimerRef.current);
         bloomTimerRef.current = setTimeout(() => setShowBloom(false), 1250);
 
-        if (bellEnabled) {
-          void playTempleBell(0.7, APP_CONFIG.audioTracks.templeBell);
-        }
-        if (hapticsEnabled) {
-          triggerHaptic([45, 35, 95]);
+        if (bellEnabled || hapticsEnabled) {
+          triggerRoundCompleteFeedback({
+            bellEnabled,
+            hapticsEnabled,
+            volume: 0.9,
+            customBellUrl: APP_CONFIG.audioTracks.templeBell,
+          });
         }
 
         if (flagged) {
@@ -676,6 +685,18 @@ export function TulsiMalaStudio({
   }, [isAutoPaceRunning, autoPaceSeconds]);
 
   // ============================================================
+  // Unlock Web Audio on first user interaction anywhere on the page
+  // so laptop browsers never block the round-completion temple bell.
+  useEffect(() => {
+    const unlock = () => unlockAudioContext();
+    window.addEventListener("pointerdown", unlock, { passive: true, once: true });
+    window.addEventListener("keydown", unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
   // Keyboard Shortcuts (Space / Enter / Backspace)
   // ============================================================
   useEffect(() => {
@@ -792,6 +813,40 @@ export function TulsiMalaStudio({
     if (completedBeads <= 0) return;
     setCompletedBeads((prev) => Math.max(0, prev - 1));
     if (hapticsEnabled) triggerHaptic(8);
+  };
+
+  const pauseAllPlayback = useCallback(() => {
+    setIsAutoPaceRunning(false);
+    guidedAudioRef.current?.pause();
+    ambientAudioRef.current?.pause();
+    setIsAudioPlaying(false);
+  }, []);
+
+  const handleOpenStopSession = () => {
+    pauseAllPlayback();
+    setStopModalOpen(true);
+  };
+
+  const handleConfirmStopSession = (resetActiveBeads: boolean) => {
+    pauseAllPlayback();
+    if (resetActiveBeads) {
+      setCompletedBeads(0);
+    }
+    setSessionRounds(0);
+    setBeadIntervalProgress(0);
+    setActiveWordIndex(null);
+    const now = Date.now();
+    sessionStartedAtRef.current = now;
+    roundStartedAtRef.current = now;
+    setSessionElapsedSeconds(0);
+    setRoundElapsedSeconds(0);
+    setStopModalOpen(false);
+    flashStatus(
+      resetActiveBeads
+        ? "Session ended and current round cleared."
+        : "Session ended. Your progress is saved."
+    );
+    onStopSession?.();
   };
 
   const activeBeadCoord = completedBeads > 0 ? beads[completedBeads - 1] : null;
@@ -1274,15 +1329,67 @@ export function TulsiMalaStudio({
               </button>
             </div>
 
+            {/* Quiet quick toggles for round-complete bell sound & vibration */}
+            <div className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudioContext();
+                  setBellEnabled((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      void playTempleBell(0.75, APP_CONFIG.audioTracks.templeBell);
+                    }
+                    return next;
+                  });
+                }}
+                aria-pressed={bellEnabled}
+                title="Toggle temple bell sound on each completed round"
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
+                  bellEnabled
+                    ? "border-temple-gold/70 bg-temple-gold/15 text-temple-gold"
+                    : "border-temple-divider bg-temple-walnut/40 text-ink-muted hover:text-ink-primary"
+                }`}
+              >
+                {bellEnabled ? (
+                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {bellEnabled ? "Bell On" : "Bell Off"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setHapticsEnabled((prev) => {
+                    const next = !prev;
+                    if (next) triggerHaptic(ROUND_COMPLETE_HAPTIC_PATTERN);
+                    return next;
+                  });
+                }}
+                aria-pressed={hapticsEnabled}
+                title="Toggle phone vibration on each completed round"
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
+                  hapticsEnabled
+                    ? "border-temple-emerald/70 bg-temple-emerald/15 text-temple-emerald"
+                    : "border-temple-divider bg-temple-walnut/40 text-ink-muted hover:text-ink-primary"
+                }`}
+              >
+                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                {hapticsEnabled ? "Vibrate On" : "Vibrate Off"}
+              </button>
+            </div>
+
             {/* Action Buttons Below Ring */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   unlockAudioContext();
                   setIsAutoPaceRunning((r) => !r);
                 }}
-                className={`inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 text-sm font-semibold ${
+                className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-sm font-semibold sm:px-5 ${
                   isAutoPaceRunning
                     ? "btn-brass-ghost border-temple-gold"
                     : "btn-pitambara"
@@ -1291,21 +1398,31 @@ export function TulsiMalaStudio({
                 {isAutoPaceRunning ? (
                   <>
                     <Pause className="h-4 w-4" aria-hidden="true" />
-                    Pause Auto-Pace
+                    Pause
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4" aria-hidden="true" />
-                    Start Auto-Pace
+                    Auto-Pace
                   </>
                 )}
               </button>
 
               <button
                 type="button"
+                onClick={handleOpenStopSession}
+                className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border border-temple-vermilion/65 bg-temple-vermilion/15 px-3.5 text-sm font-medium text-ink-primary transition-colors hover:border-temple-vermilion hover:bg-temple-vermilion/25"
+                title="Stop session and review summary"
+              >
+                <Square className="h-3.5 w-3.5 fill-current text-temple-vermilion" aria-hidden="true" />
+                Stop Session
+              </button>
+
+              <button
+                type="button"
                 onClick={handleUndoBead}
                 disabled={completedBeads === 0}
-                className="btn-brass-ghost inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn-brass-ghost inline-flex min-h-[46px] min-w-[46px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm disabled:cursor-not-allowed disabled:opacity-40"
                 title="Undo last bead (Backspace)"
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
@@ -1316,21 +1433,21 @@ export function TulsiMalaStudio({
                 type="button"
                 onClick={handleResetRound}
                 disabled={completedBeads === 0}
-                className={`inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border px-3.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   confirmReset
                     ? "border-temple-vermilion bg-temple-vermilion/20 text-ink-primary"
                     : "border-temple-divider bg-temple-rosewood/50 text-ink-secondary hover:border-temple-brass hover:text-ink-primary"
                 }`}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                {confirmReset ? "Tap again to reset" : "Reset"}
+                {confirmReset ? "Tap again" : "Reset"}
               </button>
 
               {onOpenSelfEntry && (
                 <button
                   type="button"
                   onClick={onOpenSelfEntry}
-                  className="btn-brass-ghost inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-temple-gold"
+                  className="btn-brass-ghost inline-flex min-h-[46px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-temple-gold"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Log Rounds / Naam
@@ -1906,6 +2023,126 @@ export function TulsiMalaStudio({
             </div>
           </div>
         </div>
+
+        {/* Stop Session Summary Modal */}
+        <AnimatePresence>
+          {stopModalOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="stop-session-title"
+            >
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/75 backdrop-blur-[2px]"
+                onClick={() => setStopModalOpen(false)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                transition={{ duration: 0.22, ease: MEDITATIVE_EASE }}
+                className="surface-plaque relative z-10 w-full max-w-sm rounded-2xl border-temple-brass/70 p-6 shadow-2xl"
+              >
+                <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-temple-gold">
+                  End Japa Session
+                </p>
+                <h2
+                  id="stop-session-title"
+                  className="mt-1 font-display text-xl font-semibold text-ink-primary"
+                >
+                  Stop chanting session?
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                  All completed rounds are saved automatically. You can resume
+                  anytime.
+                </p>
+
+                <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-temple-divider bg-temple-walnut/45 p-3 text-center">
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+                      Session
+                    </span>
+                    <span className="tabular-counter mt-0.5 block font-display text-lg font-semibold text-temple-emerald">
+                      {sessionRounds}r
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+                      Bead
+                    </span>
+                    <span className="tabular-counter mt-0.5 block font-display text-lg font-semibold text-ink-primary">
+                      {completedBeads}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+                      Time
+                    </span>
+                    <span className="tabular-counter mt-0.5 block font-display text-lg font-semibold text-temple-gold">
+                      {formatDuration(sessionElapsedSeconds)}
+                    </span>
+                  </div>
+                </div>
+
+                {todayTotalRounds > 0 && (
+                  <p className="mt-3 text-center text-xs text-ink-secondary">
+                    Today&apos;s total:{" "}
+                    <strong className="tabular-counter text-temple-gold">
+                      {todayTotalRounds} / {dailySankalpaGoal} rounds
+                    </strong>
+                  </p>
+                )}
+
+                <div className="mt-5 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmStopSession(false)}
+                    className="btn-pitambara inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 text-sm font-semibold"
+                  >
+                    Save &amp; End Session
+                  </button>
+
+                  {completedBeads > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmStopSession(true)}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl border border-temple-vermilion/55 bg-temple-vermilion/10 px-4 text-xs font-medium text-ink-primary hover:bg-temple-vermilion/20"
+                    >
+                      Reset {completedBeads} partial beads &amp; end
+                    </button>
+                  )}
+
+                  {onOpenShareCard && todayTotalRounds > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStopModalOpen(false);
+                        onOpenShareCard();
+                      }}
+                      className="btn-brass-ghost inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-medium text-temple-gold"
+                    >
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Share Today&apos;s Card
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setStopModalOpen(false)}
+                    className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl text-xs font-medium text-ink-secondary hover:text-ink-primary"
+                  >
+                    Continue Chanting
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </section>
     </MotionConfig>
   );

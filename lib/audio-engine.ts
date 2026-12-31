@@ -1,13 +1,18 @@
 /**
- * GitaMala — Audio Helpers (Web Audio Temple Bell + Pitch Preservation)
- * Avoids bundling copyrighted binaries; synthesizes a gentle brass bell chime
- * when no external licensed bell URL is configured.
+ * GitaMala — Audio & Haptic Helpers (Web Audio Temple Bell + Pitch Preservation)
+ * Avoids bundling copyrighted binaries; synthesizes a clear brass temple bell chime
+ * for laptops/desktops when no external licensed bell URL is configured.
  */
 
 export interface PitchPreservingAudioElement extends HTMLAudioElement {
   mozPreservesPitch?: boolean;
   webkitPreservesPitch?: boolean;
 }
+
+/**
+ * Distinct multi-pulse haptic pattern fired when a full round completes.
+ */
+export const ROUND_COMPLETE_HAPTIC_PATTERN: number[] = [180, 70, 180, 70, 280];
 
 /**
  * Applies playback rate while preserving natural vocal pitch across browsers.
@@ -46,7 +51,8 @@ function getOrCreateAudioContext(): AudioContext | null {
 }
 
 /**
- * Call inside a click/tap handler to unlock Web Audio on iOS Safari & Chrome.
+ * Call inside a click/tap/keydown handler to unlock Web Audio on laptops,
+ * iOS Safari & Chrome so round-completion bells never get blocked.
  */
 export function unlockAudioContext(): void {
   const ctx = getOrCreateAudioContext();
@@ -58,11 +64,12 @@ export function unlockAudioContext(): void {
 }
 
 /**
- * Plays a gentle antique brass temple bell chime.
- * Uses `customUrl` when provided and reachable; otherwise synthesizes harmonics.
+ * Plays a clear, warm antique brass temple bell chime.
+ * Uses `customUrl` when provided and reachable; otherwise synthesizes harmonics
+ * tuned to be clearly audible on laptop speakers as well as phones.
  */
 export async function playTempleBell(
-  volume = 0.65,
+  volume = 0.85,
   customUrl?: string
 ): Promise<void> {
   if (typeof window === "undefined") return;
@@ -94,18 +101,18 @@ export async function playTempleBell(
   const now = ctx.currentTime;
   const masterGain = ctx.createGain();
   masterGain.gain.setValueAtTime(0.0001, now);
-  masterGain.gain.exponentialRampToValueAtTime(0.28 * safeVol, now + 0.018);
-  masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+  masterGain.gain.exponentialRampToValueAtTime(0.45 * safeVol, now + 0.014);
+  masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.6);
   masterGain.connect(ctx.destination);
 
-  // Brass temple bell partial ratios tuned near warm F4 (~349 Hz)
-  const fundamental = 349.23;
+  // Brass temple bell partial ratios tuned near warm G4 (~392 Hz) for clear laptop audibility
+  const fundamental = 392.0;
   const partials: ReadonlyArray<{ ratio: number; gain: number; decay: number }> = [
-    { ratio: 1.0, gain: 0.72, decay: 4.2 },
-    { ratio: 2.0, gain: 0.42, decay: 3.1 },
-    { ratio: 2.756, gain: 0.24, decay: 2.3 },
-    { ratio: 4.07, gain: 0.14, decay: 1.6 },
-    { ratio: 5.4, gain: 0.07, decay: 1.1 },
+    { ratio: 1.0, gain: 0.78, decay: 4.3 },
+    { ratio: 2.0, gain: 0.48, decay: 3.1 },
+    { ratio: 2.756, gain: 0.28, decay: 2.2 },
+    { ratio: 4.07, gain: 0.16, decay: 1.5 },
+    { ratio: 5.4, gain: 0.09, decay: 1.0 },
   ];
 
   for (const partial of partials) {
@@ -169,5 +176,23 @@ export function triggerHaptic(pattern: number | number[]): void {
     navigator.vibrate(pattern);
   } catch {
     // Unsupported browser/device policy — ignore silently
+  }
+}
+
+/**
+ * Combined round-completion feedback: distinct vibration on supported phones
+ * and a clear temple bell chime on laptops/desktops/phones.
+ */
+export function triggerRoundCompleteFeedback(options: {
+  bellEnabled: boolean;
+  hapticsEnabled: boolean;
+  volume?: number;
+  customBellUrl?: string;
+}): void {
+  if (options.bellEnabled) {
+    void playTempleBell(options.volume ?? 0.85, options.customBellUrl);
+  }
+  if (options.hapticsEnabled) {
+    triggerHaptic(ROUND_COMPLETE_HAPTIC_PATTERN);
   }
 }

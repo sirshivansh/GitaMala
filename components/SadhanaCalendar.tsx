@@ -436,7 +436,7 @@ export function SadhanaCalendar({
     <section
       id="sadhana-calendar"
       aria-label="Sādhana Calendar and Streaks"
-      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 pb-10 pt-5 sm:px-6 sm:pb-12 sm:pt-6"
     >
       <div className="mx-auto max-w-[460px] text-center">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-temple-gold">
